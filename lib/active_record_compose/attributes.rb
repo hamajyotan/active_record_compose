@@ -115,7 +115,10 @@ module ActiveRecordCompose
       #
       # @see #attribute_names
       # @return [Array<String>] array of attribute name.
-      def attribute_names = (super + delegated_attributes.to_a.map { _1.attribute_name }).uniq
+      def attribute_names
+        delegated_names = delegated_attributes.to_a.map { _1.attribute_name }
+        (super - delegated_names) + delegated_names
+      end
     end
 
     # steep:ignore:end
@@ -148,7 +151,8 @@ module ActiveRecordCompose
     # @return [Array<String>] array of attribute name.
     def attribute_names
       _require_attributes_initialized do
-        (super + delegated_attributes.to_a.map { _1.attribute_name }).uniq
+        delegated_names = delegated_attributes.to_a.map { _1.attribute_name }
+        (super - delegated_names) + delegated_names
       end
     end
 
@@ -179,7 +183,8 @@ module ActiveRecordCompose
     # @return [Hash<String, Object>] hash with the attribute name as key and the attribute value as value.
     def attributes
       _require_attributes_initialized do
-        super.tap do |hash|
+        delegated_names = delegated_attributes.to_a.map { _1.attribute_name }
+        super.except(*delegated_names).tap do |hash|
           delegated_attributes&.each do |delegation|
             hash[delegation.attribute_name] = public_send(delegation.attribute)
           end
