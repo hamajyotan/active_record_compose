@@ -214,4 +214,28 @@ class ActiveRecordCompose::DelegateAttributeTest < ActiveSupport::TestCase
     assert { data.x == "" }
     assert { model.attributes == { "x" => "" } }
   end
+
+  test "orders delegated attributes after plain attributes in attribute_names and attributes when overriding plain attributes" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data = Inner.new(x: "delegated"))
+        @data = data
+        super()
+      end
+
+      attribute :x, :string, default: "plain_x"
+      attribute :y, :string, default: "plain_y"
+      delegate_attribute :x, to: :data
+
+      private
+
+      attr_reader :data
+    end
+
+    model = klass.new
+
+    assert { klass.attribute_names == %w[y x] }
+    assert { model.attribute_names == %w[y x] }
+    assert { model.attributes.keys == %w[y x] }
+    assert { model.attributes == { "y" => "plain_y", "x" => "delegated" } }
+  end
 end
