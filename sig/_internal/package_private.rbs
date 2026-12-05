@@ -102,6 +102,7 @@ module ActiveRecordCompose
     def pretty_print: (untyped q) -> void
 
     private
+    def format_attribute_for_inspect: (String name) -> String
     def format_for_inspect: (String name, untyped value) -> String
   end
 

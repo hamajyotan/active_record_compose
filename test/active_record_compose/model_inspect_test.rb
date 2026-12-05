@@ -185,6 +185,36 @@ class ActiveRecordCompose::ModelInspectTest < ActiveSupport::TestCase
     assert { model.inspect == '#<Subclass email: "alice@example.com", password: "Secret", age: [FILTERED]>' }
   end
 
+  test "displays `not available` for delegated attributes whose target is nil with allow_nil: false" do
+    klass =
+      Class.new(ActiveRecordCompose::Model) do
+        def self.to_s = "Klass"
+
+        def initialize(account = nil, profile = nil)
+          @account = account
+          @profile = profile
+          super()
+        end
+
+        attribute :memo, :string, default: "hello"
+        delegate_attribute :name, to: :account
+        delegate_attribute :firstname, to: :profile, allow_nil: true
+
+        private attr_reader :account, :profile
+      end
+
+    model = klass.new(nil, nil)
+
+    assert { model.inspect == '#<Klass memo: "hello", name: not available, firstname: nil>' }
+
+    assert_pretty_inspect(model, <<~PRETTY_INSPECT)
+      #{Kernel.instance_method(:to_s).bind_call(model).chop}
+       memo: "hello",
+       name: not available,
+       firstname: nil>
+    PRETTY_INSPECT
+  end
+
   private
 
   def assert_pretty_inspect(object, expected)
