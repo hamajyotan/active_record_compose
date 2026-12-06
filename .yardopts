@@ -4,3 +4,4 @@
 --markup-provider redcarpet
 --plugin activesupport-concern
 --default-return void
+--exclude \\.rbs$
