@@ -32,7 +32,7 @@ jobs:
           - ruby: '3.1'
             ar: '~> 8.1.0'
     env:
-      AR: ${{ matrix.ar }}
+      AR_VERSION: ${{ matrix.ar }}
     steps:
       - uses: actions/checkout@v5
       - name: Set up Ruby
