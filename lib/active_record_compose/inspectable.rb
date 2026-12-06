@@ -48,10 +48,28 @@ module ActiveRecordCompose
       end.new(ActiveSupport::ParameterFilter::FILTERED).freeze
     private_constant :FILTERED_MASK
 
+    # In Rails 7.1, Module#delegate calls #inspect while building DelegationError
+    # messages, causing infinite recursion when #inspect reads a nil-target attribute.
+    # This workaround can be removed when support for Rails 7.1 is dropped.
+    if ActiveSupport.gem_version < Gem::Version.new("7.2")
+      module DelegationErrorInspectWorkaround
+        def inspect
+          return "#<#{self.class}>" if @_inspecting
+
+          @_inspecting = true
+          super
+        ensure
+          @_inspecting = false
+        end
+      end
+      private_constant :DelegationErrorInspectWorkaround
+    end
+
     # steep:ignore:end
 
     included do
       self.filter_attributes = []
+      prepend DelegationErrorInspectWorkaround if defined?(DelegationErrorInspectWorkaround) # steep:ignore
     end
 
     # steep:ignore:start
@@ -135,7 +153,7 @@ module ActiveRecordCompose
     def inspect
       inspection =
         if @attributes
-          attributes.map { |k, v| "#{k}: #{format_for_inspect(k, v)}" }.join(", ")
+          attribute_names.map { "#{_1}: #{format_attribute_for_inspect(_1)}" }.join(", ")
         else
           "not initialized"
         end
@@ -148,14 +166,13 @@ module ActiveRecordCompose
     def pretty_print(pp)
       pp.object_address_group(self) do
         if @attributes
-          attrs = attributes
-          pp.seplist(attrs.keys, proc { pp.text "," }) do |attr|
+          pp.seplist(attribute_names, proc { pp.text "," }) do |attr|
             pp.breakable " "
             pp.group(1) do
               pp.text attr
               pp.text ":"
               pp.breakable
-              pp.text format_for_inspect(attr, attrs[attr])
+              pp.text format_attribute_for_inspect(attr)
             end
           end
         else
@@ -166,6 +183,13 @@ module ActiveRecordCompose
     end
 
     private
+
+    # @private
+    def format_attribute_for_inspect(name)
+      format_for_inspect(name, public_send(name))
+    rescue Module::DelegationError
+      "not available"
+    end
 
     # @private
     def format_for_inspect(name, value)
