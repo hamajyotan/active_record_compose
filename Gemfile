@@ -5,7 +5,7 @@ source "https://rubygems.org"
 # Specify your gem's dependencies in active_record_compose.gemspec
 gemspec
 
-ar_version = ENV.fetch("AR", "latest")
+ar_version = ENV.fetch("AR_VERSION", "latest")
 
 case ar_version
 when "latest"
