@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+* Keep delegated attributes ordered after plain attributes when overriding.
+  (https://github.com/hamajyotan/active_record_compose/pull/85)
+  - When a plain attribute declared with `.attribute` is overridden by `.delegate_attribute`, `.attribute_names`,
+    `#attribute_names`, and `#attributes` now consistently place delegated attributes after plain attributes.
+* Display `not available` in `#inspect` and `#pretty_print` when a delegated attribute raises `Module::DelegationError`.
+  (https://github.com/hamajyotan/active_record_compose/pull/86)
+  - Calling `#inspect` or `#pretty_print` when a delegation target is `nil` (without `allow_nil: true`)
+    no longer raises `Module::DelegationError` and instead renders `not available` for that attribute.
+
 ## [1.4.1] - 2026-11-23
 
 * Fix attribute methods resolved via `method_missing` reading all delegated attributes.
