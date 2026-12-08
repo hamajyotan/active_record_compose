@@ -122,6 +122,14 @@ module ActiveRecordCompose
         delegated_names = delegated_attributes.to_a.map { _1.attribute_name }
         (super - delegated_names) + delegated_names
       end
+
+      # Defines attribute methods for both plain and delegated attributes when called without arguments.
+      #
+      # @see ActiveModel::AttributeMethods::ClassMethods#define_attribute_methods
+      def define_attribute_methods(*attr_names)
+        attr_names = attribute_names if attr_names.empty?
+        super(*attr_names)
+      end
     end
 
     # steep:ignore:end
