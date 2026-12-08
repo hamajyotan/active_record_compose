@@ -20,6 +20,7 @@ More than a simple form object, ActiveRecordCompose is designed as a **business-
   - [Destroy Option](#destroy-option)
   - [Callback ordering with `#persisted?`](#callback-ordering-with-persisted)
   - [Notes on adding models dynamically](#notes-on-adding-models-dynamically)
+  - [Notes on initialization order](#notes-on-initialization-order)
 - [Sample Application](#sample-application)
 - [Links](#links)
 - [Development](#development)
@@ -175,6 +176,9 @@ registration.attributes
 # }
 ```
 
+When using `delegate_attribute`, initialize delegation targets before calling `super` in `#initialize`.
+See [Notes on initialization order](#notes-on-initialization-order) for details.
+
 ### Unified Error Handling
 
 Validation errors from the inner models are collected into the composed object:
@@ -293,6 +297,37 @@ to models that were registered before validation started.
 We intentionally do not restrict this at the framework level, since there may be valid
 advanced use cases where models are manipulated dynamically.
 Instead, this behavior is documented here so that developers can make an informed decision.
+
+### Notes on initialization order
+
+When using `delegate_attribute`, initialize delegation targets (e.g., `@account = ...`)
+**before** calling `super` in `#initialize`:
+
+```ruby
+class Example < ActiveRecordCompose::Model
+  def initialize(account, attributes = {})
+    @account = account
+    super(attributes)
+    models << account
+  end
+
+  delegate_attribute :name, to: :account
+
+  private
+
+  attr_reader :account
+end
+```
+
+`super(attributes)` passes `attributes` to `assign_attributes`, which immediately writes
+to delegated attributes. If `super(attributes)` is called while the delegation target is
+still `nil`, writing to a delegated attribute will raise `ActiveSupport::DelegationError`
+(or silently be ignored when `allow_nil: true`).
+
+Calling `super()` without delegated attributes before assigning delegation targets does not
+evaluate the targets during `super()`, so existing code written that way continues to work.
+However, initializing delegation targets before `super` is recommended to avoid subtle
+errors when `attributes` are later passed to `super`.
 
 ## Sample Application
 

@@ -238,4 +238,58 @@ class ActiveRecordCompose::DelegateAttributeTest < ActiveSupport::TestCase
     assert { model.attributes.keys == %w[y x] }
     assert { model.attributes == { "y" => "plain_y", "x" => "delegated" } }
   end
+
+  test "calling super() before assigning delegation target does not evaluate the target during super" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data)
+        super()
+        @data = data
+      end
+
+      delegate_attribute :x, to: :data
+
+      private
+
+      def data
+        raise "delegation target was evaluated before assignment" unless defined?(@data)
+
+        @data
+      end
+    end
+
+    data = Inner.new(x: "initial")
+    model = klass.new(data)
+
+    assert { model.x == "initial" }
+    model.x = "updated"
+    assert { data.x == "updated" }
+    assert { model.attributes == { "x" => "updated" } }
+  end
+
+  test "calling super(attributes) with only plain attributes before assigning delegation target does not evaluate the target" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data, attributes = {})
+        super(attributes)
+        @data = data
+      end
+
+      attribute :plain, :string
+      delegate_attribute :x, to: :data
+
+      private
+
+      def data
+        raise "delegation target was evaluated before assignment" unless defined?(@data)
+
+        @data
+      end
+    end
+
+    data = Inner.new(x: "initial")
+    model = klass.new(data, plain: "hello")
+
+    assert { model.plain == "hello" }
+    assert { model.x == "initial" }
+    assert { model.attributes == { "plain" => "hello", "x" => "initial" } }
+  end
 end
