@@ -88,6 +88,9 @@ module ActiveRecordCompose
       # If an attribute with the same name was previously declared via
       # {.attribute} or {.delegate_attribute}, the later declaration takes precedence.
       #
+      # @note Initialize delegation targets before calling `super` in `#initialize`,
+      #   as `super(attributes)` may access delegated attributes immediately via `assign_attributes`.
+      #
       # @param [Array<Symbol, String>] attributes
       #   attributes A variable-length list of attribute names to delegate.
       # @param [Symbol, String] to
