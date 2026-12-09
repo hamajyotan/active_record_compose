@@ -215,6 +215,17 @@ class ActiveRecordCompose::ModelInspectTest < ActiveSupport::TestCase
     PRETTY_INSPECT
   end
 
+  test "returns `#<Klass>` without trailing space when model has no attributes" do
+    klass =
+      Class.new(ActiveRecordCompose::Model) do
+        def self.to_s = "Klass"
+      end
+
+    model = klass.new
+
+    assert { model.inspect == "#<Klass>" }
+  end
+
   private
 
   def assert_pretty_inspect(object, expected)
