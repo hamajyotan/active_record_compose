@@ -44,7 +44,6 @@ module ActiveRecordCompose
       def allow_nil: () -> bool
       def reader: () -> String
       def writer: () -> String
-      def predicator: () -> String
     end
 
     module Querying

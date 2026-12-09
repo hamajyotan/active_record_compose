@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "attribute_predicate"
-
 module ActiveRecordCompose
   module Attributes
     # @private
@@ -18,16 +16,12 @@ module ActiveRecordCompose
       end
 
       def define_delegated_attribute(klass)
+        klass.define_attribute_method(attribute)
         klass.delegate(reader, writer, to:, allow_nil:)
-
-        attr = attribute
-        klass.define_method(predicator) do
-          ActiveRecordCompose::Attributes::AttributePredicate.new(public_send(attr)).call # steep:ignore
-        end
       end
 
       def undefine_delegated_attribute(klass)
-        [ reader, writer, predicator ].each do |method_name|
+        [ reader, writer ].each do |method_name|
           klass.remove_method(method_name) if klass.method_defined?(method_name, false)
         end
       end
@@ -42,8 +36,6 @@ module ActiveRecordCompose
       def reader = attribute.to_s
 
       def writer = "#{attribute}="
-
-      def predicator = "#{reader}?"
     end
   end
 end

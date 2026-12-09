@@ -92,4 +92,22 @@ class ActiveRecordCompose::ModelAttributeQueryTest < ActiveSupport::TestCase
       model.email?
     end
   end
+
+  test "query methods are defined directly rather than resolved via method_missing" do
+    assert { ComposedModel.method_defined?(:foo?) }
+    assert { ComposedModel.method_defined?(:bar?) }
+    assert { ComposedModel.method_defined?(:baz?) }
+    assert { ComposedModel.method_defined?(:qux?) }
+    assert { ComposedModel.method_defined?(:name?) }
+    assert { ComposedModel.method_defined?(:email?) }
+    assert { ComposedModel.method_defined?(:firstname?) }
+    assert { ComposedModel.method_defined?(:lastname?) }
+    assert { ComposedModel.method_defined?(:age?) }
+
+    model = ComposedModel.new(foo: "Alice", name: "Bob")
+    model.define_singleton_method(:method_missing) { |name, *| raise "method_missing called for #{name}" }
+
+    assert { model.foo? }
+    assert { model.name? }
+  end
 end
