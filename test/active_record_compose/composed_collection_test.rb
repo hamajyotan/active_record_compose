@@ -50,4 +50,18 @@ class ActiveRecordCompose::ComposedCollectionTest < ActiveSupport::TestCase
     assert { collection.first == profile }
     assert { collection.count == 1 }
   end
+
+  test "#delete and deduplication keep working after an ActiveRecord model is saved and its hash changes" do
+    collection = ActiveRecordCompose::ComposedCollection.new(nil)
+    account = Account.new(name: "Alice", email: "alice@example.com")
+    collection << account
+
+    account.save!
+
+    collection << account
+    assert { collection.count == 1 }
+
+    assert { collection.delete(account) == collection }
+    assert { collection.empty? }
+  end
 end
