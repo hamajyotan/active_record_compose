@@ -158,7 +158,7 @@ module ActiveRecordCompose
           "not initialized"
         end
 
-      "#<#{self.class} #{inspection}>"
+      inspection.empty? ? "#<#{self.class}>" : "#<#{self.class} #{inspection}>"
     end
 
     # It takes a PP and pretty prints that record.
