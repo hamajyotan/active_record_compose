@@ -36,4 +36,41 @@ class CircularReferenceDetectionTest < ActiveSupport::TestCase
 
     assert { outer.save }
   end
+
+  test "raises CircularReferenceDetected instead of SystemStackError when saving with validate: false" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def add(other)
+        models << other
+      end
+    end
+
+    a = klass.new
+    b = klass.new
+    a.add(b)
+    b.add(a)
+
+    assert_raises(ActiveRecordCompose::CircularReferenceDetected) do
+      a.save(validate: false)
+    end
+  end
+
+  test "diamond-shaped model graph without cycle does not raise CircularReferenceDetected" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def add(other)
+        models << other
+      end
+    end
+
+    leaf = klass.new
+    left = klass.new
+    right = klass.new
+    root = klass.new
+
+    left.add(leaf)
+    right.add(leaf)
+    root.add(left)
+    root.add(right)
+
+    assert { root.save(validate: false) }
+  end
 end
