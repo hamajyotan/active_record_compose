@@ -195,7 +195,8 @@ module ActiveRecordCompose
     def attributes
       _require_attributes_initialized do
         delegated_names = delegated_attributes.to_a.map { _1.attribute_name }
-        super.except(*delegated_names).tap do |hash|
+        plain_names = @attributes.keys - delegated_names
+        plain_names.to_h { [ _1, @attributes.fetch_value(_1) ] }.tap do |hash|
           delegated_attributes&.each do |delegation|
             hash[delegation.attribute_name] = public_send(delegation.attribute)
           end
