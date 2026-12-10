@@ -134,7 +134,7 @@ module ActiveRecordCompose
     def _run_before_commit_callbacks: () -> untyped
     def _run_commit_callbacks: () -> untyped
     def _run_rollback_callbacks: () -> untyped
-    def connection_pools: () -> Array[ActiveRecord::ConnectionAdapters::ConnectionPool]
+    def connection_pools: (?Array[Integer] visited) -> Array[ActiveRecord::ConnectionAdapters::ConnectionPool]
 
     private
     def models: -> ComposedCollection

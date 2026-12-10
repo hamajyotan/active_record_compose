@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "active_support/core_ext/module"
+require_relative "exceptions"
 require_relative "transaction_support/active_transaction"
 require_relative "transaction_support/transaction_coordinator"
 
@@ -116,11 +117,14 @@ module ActiveRecordCompose
     def save!(**options) = with_transaction_returning_status { super }
 
     # @private
-    def connection_pools
+    def connection_pools(visited = [])
+      raise CircularReferenceDetected if visited.include?(object_id)
+
+      visited += [ object_id ]
       pools =
         models.compact.flat_map do |model|
           if model.is_a?(ActiveRecordCompose::TransactionSupport)
-            model.connection_pools
+            model.connection_pools(visited)
           elsif model.is_a?(ActiveRecord::Base)
             connection_pool(ar_class: model.class)
           else
