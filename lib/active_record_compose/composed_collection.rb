@@ -132,7 +132,7 @@ module ActiveRecordCompose
         # @private
         # @return [Array[WrappedModel]] array of wrapped model instance.
         def __wrapped_models
-          models.reject { _1.ignore? }.uniq { [ _1.__raw_model.object_id, !!_1.destroy_context? ] }.select { _1.__raw_model }
+          models.select { _1.__raw_model }.reject { _1.ignore? }.uniq { [ _1.__raw_model.object_id, !!_1.destroy_context? ] }
         end
       end
     end
