@@ -88,7 +88,7 @@ module ActiveRecordCompose
     # @return [self] Successful deletion
     # @return [nil] If deletion fails
     def delete(model)
-      matched = models.select { _1.__raw_model == model }
+      matched = models.select { _1.__raw_model.equal?(model) }
       return nil if matched.blank?
 
       matched.each { models.delete(_1) }
@@ -132,7 +132,7 @@ module ActiveRecordCompose
         # @private
         # @return [Array[WrappedModel]] array of wrapped model instance.
         def __wrapped_models
-          models.reject { _1.ignore? }.uniq { [ _1.__raw_model, !!_1.destroy_context? ] }.select { _1.__raw_model }
+          models.reject { _1.ignore? }.uniq { [ _1.__raw_model.object_id, !!_1.destroy_context? ] }.select { _1.__raw_model }
         end
       end
     end
