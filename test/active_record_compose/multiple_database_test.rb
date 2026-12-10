@@ -21,6 +21,11 @@ class ActiveRecordCompose::MultipleDatabaseTest < ActiveSupport::TestCase
     after_rollback { self.after_rollback_calls += 1 }
   end
 
+  class AutosaveAccount < ApplicationRecord
+    self.table_name = "accounts"
+    has_one :profile, class_name: "::Profile", foreign_key: :account_id, autosave: true
+  end
+
   test "When the save is successful, all connections will be committed." do
     pri_1 = new_primary_model
     sec_1 = new_secondary_model
@@ -167,6 +172,56 @@ class ActiveRecordCompose::MultipleDatabaseTest < ActiveSupport::TestCase
     assert { model.before_commit_calls == 1 }
     assert { model.after_commit_calls == 1 }
     assert { model.after_rollback_calls == 0 }
+  end
+
+  test "partial save failure inside an outer transaction behaves consistently with ActiveRecord::Base#save" do
+    # ActiveRecord::Base#save with an autosaved association aborting in before_save
+    ar_account = AutosaveAccount.new(name: "foo", email: "foo@example.com")
+    ar_profile = ar_account.build_profile(firstname: "Alice", lastname: "Smith", age: 20)
+    ar_profile.singleton_class.before_save { throw :abort }
+
+    ar_result = nil
+    ApplicationRecord.transaction do
+      ar_result = ar_account.save
+    end
+
+    refute { ar_result }
+    assert { Account.exists?(ar_account.id) }
+    refute { Profile.exists?(ar_profile.id) }
+
+    # ActiveRecordCompose::Model#save follows the same transaction semantics
+    pri_1 = new_primary_model
+    pri_2 = new_primary_model
+    pri_2.singleton_class.before_save { throw :abort }
+    model = ComposeModel.new(pri_1, pri_2)
+
+    compose_result = nil
+    ApplicationRecord.transaction do
+      compose_result = model.save
+    end
+
+    assert { compose_result == false }
+    assert { Account.exists?(pri_1.id) }
+    refute { Account.exists?(pri_2.id) }
+  end
+
+  test "raising ActiveRecord::Rollback on save failure inside transaction(requires_new: true) rolls back earlier inner models" do
+    outer_account = new_primary_model
+    pri_1 = new_primary_model
+    pri_2 = new_primary_model
+    pri_2.singleton_class.before_save { throw :abort }
+    model = ComposeModel.new(pri_1, pri_2)
+
+    ApplicationRecord.transaction do
+      outer_account.save!
+      ApplicationRecord.transaction(requires_new: true) do
+        raise ActiveRecord::Rollback unless model.save
+      end
+    end
+
+    assert { Account.exists?(outer_account.id) }
+    refute { Account.exists?(pri_1.id) }
+    refute { Account.exists?(pri_2.id) }
   end
 
   private
