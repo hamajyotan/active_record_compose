@@ -64,4 +64,20 @@ class ActiveRecordCompose::ComposedCollectionTest < ActiveSupport::TestCase
     assert { collection.delete(account) == collection }
     assert { collection.empty? }
   end
+
+  test "nil models are filtered out before evaluating :if or :destroy procs" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account)
+        super()
+        models << account
+        models.push(nil, if: ->(m) { m.persisted? }, destroy: ->(m) { m.persisted? })
+      end
+    end
+
+    account = Account.new(name: "Alice", email: "alice@example.com")
+    model = klass.new(account)
+
+    assert { model.save! }
+    assert { account.persisted? }
+  end
 end
