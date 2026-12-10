@@ -292,4 +292,25 @@ class ActiveRecordCompose::DelegateAttributeTest < ActiveSupport::TestCase
     assert { model.x == "initial" }
     assert { model.attributes == { "plain" => "hello", "x" => "initial" } }
   end
+
+  test "attributes does not evaluate default proc of a plain attribute overridden by delegate_attribute" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data = Inner.new(x: "delegated"))
+        @data = data
+        super()
+      end
+
+      attribute :x, :string, default: -> { raise "overridden plain default should not be evaluated" }
+      attribute :y, :string, default: "plain_y"
+      delegate_attribute :x, to: :data
+
+      private
+
+      attr_reader :data
+    end
+
+    model = klass.new
+
+    assert { model.attributes == { "y" => "plain_y", "x" => "delegated" } }
+  end
 end
