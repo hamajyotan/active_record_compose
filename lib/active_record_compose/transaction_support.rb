@@ -143,12 +143,12 @@ module ActiveRecordCompose
 
               connection.transaction do |tran|
                 tran ||= ActiveTransaction.new(connection.current_transaction) # steep:ignore
-                transaction_coordinator.add_transaction(tran)
+                added = transaction_coordinator.add_transaction(tran)
 
                 begin
                   inner_proc.call.tap { raise ActiveRecord::Rollback unless _1 }
                 ensure
-                  connection.add_transaction_record(self, ensure_finalize || has_transactional_callbacks?)
+                  register_transaction_callbacks(connection, ensure_finalize, added:)
                 end
               end
             end
@@ -156,6 +156,20 @@ module ActiveRecordCompose
         end
       end
       procs.call || false
+    end
+
+    # @private
+    def register_transaction_callbacks(connection, ensure_finalize, added:)
+      current_transaction = connection.current_transaction
+      if current_transaction.respond_to?(:before_commit)
+        return unless added
+
+        current_transaction.before_commit { before_committed! }
+        current_transaction.after_commit { committed! }
+        current_transaction.after_rollback { rolledback! }
+      else
+        connection.add_transaction_record(self, ensure_finalize || has_transactional_callbacks?)
+      end
     end
 
     # @private

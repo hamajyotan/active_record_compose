@@ -7,7 +7,7 @@ module ActiveRecordCompose
     # @private
     class TransactionCoordinator
       def add_transaction(active_transaction)
-        transactions << active_transaction
+        !transactions.add?(active_transaction).nil?
       end
 
       # The before_commit callback is controlled so that

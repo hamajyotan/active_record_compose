@@ -118,6 +118,20 @@ class ActiveRecordCompose::MultipleDatabaseTest < ActiveSupport::TestCase
     assert { duped_after_commit_calls == 1 }
   end
 
+  test "saving the same model multiple times in a transaction fires commit callbacks only once" do
+    pri_1 = new_primary_model
+    model = ComposeModel.new(pri_1)
+
+    ApplicationRecord.transaction do
+      model.save!
+      model.save!
+    end
+
+    assert { model.before_commit_calls == 1 }
+    assert { model.after_commit_calls == 1 }
+    assert { model.after_rollback_calls == 0 }
+  end
+
   private
 
   def new_primary_model = PRIMARY_DB_MODEL.new(name: "foo", email: "foo@example.com")
