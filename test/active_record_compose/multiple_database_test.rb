@@ -132,6 +132,43 @@ class ActiveRecordCompose::MultipleDatabaseTest < ActiveSupport::TestCase
     assert { model.after_rollback_calls == 0 }
   end
 
+  test "aborted save inside an outer transaction does not fire commit callbacks when outer transaction commits" do
+    klass = Class.new(ComposeModel) do
+      before_save { throw :abort }
+    end
+
+    model = klass.new(new_primary_model)
+    result = nil
+
+    ApplicationRecord.transaction do
+      result = model.save
+    end
+
+    assert { result == false }
+    assert { model.before_commit_calls == 0 }
+    assert { model.after_commit_calls == 0 }
+    assert { model.after_rollback_calls == 0 }
+  end
+
+  test "aborted second save inside an outer transaction preserves commit callbacks from an earlier successful save" do
+    klass = Class.new(ComposeModel) do
+      attribute :abort_save, :boolean, default: false
+      before_save { throw :abort if abort_save }
+    end
+
+    model = klass.new(new_primary_model)
+
+    ApplicationRecord.transaction do
+      assert { model.save! }
+      model.abort_save = true
+      refute { model.save }
+    end
+
+    assert { model.before_commit_calls == 1 }
+    assert { model.after_commit_calls == 1 }
+    assert { model.after_rollback_calls == 0 }
+  end
+
   private
 
   def new_primary_model = PRIMARY_DB_MODEL.new(name: "foo", email: "foo@example.com")

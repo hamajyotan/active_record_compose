@@ -10,6 +10,10 @@ module ActiveRecordCompose
         !transactions.add?(active_transaction).nil?
       end
 
+      def delete_transaction(active_transaction)
+        transactions.delete(active_transaction)
+      end
+
       # The before_commit callback is controlled so that
       # it runs just before the outermost transaction commits,
       # but not just before any inner transactions commit.
