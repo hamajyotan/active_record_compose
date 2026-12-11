@@ -146,6 +146,7 @@ module ActiveRecordCompose
 
     class TransactionCoordinator
       @transactions: Set[ActiveRecord::ConnectionAdapters::Transaction]
+      @before_commit_dispatched: bool
 
       def add_transaction: (ActiveRecord::ConnectionAdapters::Transaction) -> bool
       def on_after_transaction: () { () -> void } -> void

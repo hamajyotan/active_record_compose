@@ -15,8 +15,10 @@ module ActiveRecordCompose
       # but not just before any inner transactions commit.
       #
       def on_before_comitted
+        return if @before_commit_dispatched
         return unless final_transaction?
 
+        @before_commit_dispatched = true
         yield
       end
 
@@ -35,11 +37,12 @@ module ActiveRecordCompose
         yield
       ensure
         transactions.reject! { _1.closed? }
+        @before_commit_dispatched = false if transactions.empty?
       end
 
-      def final_transaction? = transactions.one? { !_1.closed? }
+      def final_transaction? = transactions.any? && transactions.count { !_1.closed? } <= 1
 
-      def all_finished? = transactions.all? { _1.closed? }
+      def all_finished? = transactions.any? && transactions.all? { _1.closed? }
 
       def transactions = @transactions ||= Set.new
     end
