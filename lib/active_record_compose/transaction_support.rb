@@ -148,11 +148,20 @@ module ActiveRecordCompose
               connection.transaction do |tran|
                 tran ||= ActiveTransaction.new(connection.current_transaction) # steep:ignore
                 added = transaction_coordinator.add_transaction(tran)
+                succeeded = false
 
                 begin
-                  inner_proc.call.tap { raise ActiveRecord::Rollback unless _1 }
+                  result = inner_proc.call
+                  raise ActiveRecord::Rollback unless result
+
+                  succeeded = true
+                  result
                 ensure
-                  register_transaction_callbacks(connection, ensure_finalize, added:)
+                  if succeeded || ensure_finalize
+                    register_transaction_callbacks(connection, ensure_finalize, added:)
+                  elsif added
+                    transaction_coordinator.delete_transaction(tran)
+                  end
                 end
               end
             end
