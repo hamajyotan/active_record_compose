@@ -150,4 +150,47 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
       ]
     assert { tracer == expected }
   end
+
+  test "before_commit and after_commit fire once when saved inside a savepoint transaction" do
+    tracer = []
+    pri_1 = Pri.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri_1, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      ApplicationRecord.transaction(requires_new: true) do
+        model.save!
+      end
+    end
+
+    expected =
+      [
+        "---- p: before_commit",
+        ": before_commit",
+        "---- p: after_commit",
+        ": after_commit"
+      ]
+    assert { tracer == expected }
+  end
+
+  test "before_commit and after_commit fire only once when saved in both a savepoint and its outer transaction" do
+    tracer = []
+    pri_1 = Pri.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri_1, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      ApplicationRecord.transaction(requires_new: true) do
+        model.save!
+      end
+      model.save!
+    end
+
+    expected =
+      [
+        "---- p: before_commit",
+        ": before_commit",
+        "---- p: after_commit",
+        ": after_commit"
+      ]
+    assert { tracer == expected }
+  end
 end
