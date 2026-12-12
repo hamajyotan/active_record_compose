@@ -89,6 +89,51 @@ class ActiveRecordCompose::ModelContextTest < ActiveSupport::TestCase
     end
   end
 
+  test "on: :create and on: :update validations on the composed model run according to #persisted?" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      attribute :create_code, :string
+      attribute :update_code, :string
+      attribute :is_persisted, :boolean, default: false
+
+      validates :create_code, presence: true, on: :create
+      validates :update_code, presence: true, on: :update
+
+      def persisted? = is_persisted
+    end
+
+    new_record = klass.new(is_persisted: false)
+    assert { new_record.invalid? }
+    assert { new_record.errors.of_kind?(:create_code, :blank) }
+    refute { new_record.errors.of_kind?(:update_code, :blank) }
+
+    persisted_record = klass.new(is_persisted: true)
+    assert { persisted_record.invalid? }
+    refute { persisted_record.errors.of_kind?(:create_code, :blank) }
+    assert { persisted_record.errors.of_kind?(:update_code, :blank) }
+  end
+
+  test "default :update context on a persisted composed model does not override :create context of a new inner model" do
+    inner_class = Class.new(Account) do
+      self.table_name = "accounts"
+      validates :name, format: { with: /\Anew_/ }, on: :create
+    end
+
+    outer_class = Class.new(ActiveRecordCompose::Model) do
+      def initialize(inner)
+        super()
+        models << inner
+      end
+
+      def persisted? = true
+    end
+
+    inner = inner_class.new(name: "invalid", email: "alice@example.com")
+    outer = outer_class.new(inner)
+
+    assert { outer.invalid? }
+    assert { outer.errors.of_kind?(:name, :invalid) }
+  end
+
   private
 
   def new_model(attributes = {}) = ComposedModel.new(valid_attributes.merge(attributes))
