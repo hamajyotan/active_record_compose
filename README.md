@@ -329,6 +329,37 @@ evaluate the targets during `super()`, so existing code written that way continu
 However, initializing delegation targets before `super` is recommended to avoid subtle
 errors when `attributes` are later passed to `super`.
 
+### Notes on calling `#save` inside an existing transaction
+
+ActiveRecordCompose intentionally follows the transaction semantics of `ActiveRecord::Base#save`:
+internally, `#save` wraps inner model saves in `connection.transaction` without `requires_new: true`
+to stay consistent with ActiveRecord and avoid implicit `SAVEPOINT` overhead on every nested call.
+
+Because of this, when `#save` is called inside an already open outer transaction and fails partway
+through (for example, when a second inner model's `before_save` throws `:abort`), the internal
+`ActiveRecord::Rollback` does not roll back earlier inner models if the outer transaction commits.
+
+If atomicity within an outer transaction is required, either use `#save!` (so the raised exception
+rolls back the outer transaction) or explicitly roll back a savepoint block:
+
+```ruby
+# Option 1: roll back the entire outer transaction on failure
+ApplicationRecord.transaction do
+  model.save!
+end
+
+# Option 2: roll back only the model's changes via a savepoint while continuing the outer transaction
+ApplicationRecord.transaction do
+  ApplicationRecord.transaction(requires_new: true) do
+    raise ActiveRecord::Rollback unless model.save
+  end
+end
+```
+
+Note that simply wrapping `model.save` in `transaction(requires_new: true)` without raising
+`ActiveRecord::Rollback` is not enough, because `#save` returns `false` normally and causes
+the savepoint to be released.
+
 ## Sample Application
 
 The sample app demonstrates a more complete usage of ActiveRecordCompose

@@ -15,6 +15,20 @@ module ActiveRecordCompose
     #
     # The save is performed within a single transaction.
     #
+    # @note Following `ActiveRecord::Base#save`, `#save` opens a transaction without
+    #   `requires_new: true` to avoid implicit `SAVEPOINT` overhead. When called inside
+    #   an existing outer transaction, `#save` joins that transaction; if a later inner
+    #   model fails (returning `false`), earlier models saved in the same call will not
+    #   be rolled back unless the outer transaction itself is rolled back.
+    #   When atomicity within an outer transaction is required, use `#save!` or raise
+    #   `ActiveRecord::Rollback` inside a `transaction(requires_new: true)` block:
+    #
+    #     ApplicationRecord.transaction do
+    #       ApplicationRecord.transaction(requires_new: true) do
+    #         raise ActiveRecord::Rollback unless model.save
+    #       end
+    #     end
+    #
     # Only the `:validate` option takes effect as it is required internally.
     # However, we do not recommend explicitly specifying `validate: false` to skip validation.
     # Additionally, the `:context` option is not accepted.
