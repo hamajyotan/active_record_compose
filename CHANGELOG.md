@@ -23,7 +23,7 @@
   (https://github.com/hamajyotan/active_record_compose/pull/98)
 * Detect circular references in `TransactionSupport#connection_pools`.
   (https://github.com/hamajyotan/active_record_compose/pull/95)
-  - Raises `ActiveRecordCompose::CircularReferenceError` instead of `SystemStackError` when saving circularly nested models.
+  - Raises `ActiveRecordCompose::CircularReferenceDetected` instead of `SystemStackError` when saving circularly nested models.
 * Filter `nil` models before evaluating `:if` and `:destroy` options in `ComposedCollection`.
   (https://github.com/hamajyotan/active_record_compose/pull/94)
 * Avoid evaluating overridden plain attributes in `#attributes`.
