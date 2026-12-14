@@ -113,7 +113,7 @@ class ActiveRecordCompose::MultipleDatabaseTest < ActiveSupport::TestCase
 
     ApplicationRecord.transaction do
       pri_model.save!
-      duped = pri_model.dup
+      duped = assert_deprecated(ActiveRecordCompose.deprecator) { pri_model.dup }
       duped.replace_model(new_secondary_model)
       duped.save!
       duped_after_commit_calls = duped.after_commit_calls
