@@ -1,13 +1,38 @@
 ## [Unreleased]
 
+* Use Rails 7.2+ `Transaction` callback API (`before_commit` / `after_commit` / `after_rollback`) instead of `add_transaction_record`.
+  (https://github.com/hamajyotan/active_record_compose/pull/93)
+  - Reduces reliance on ActiveRecord's private `add_transaction_record` API on Rails 7.2+ while preserving compatibility with Rails 7.1.
+* Generate attribute methods directly for delegated attributes.
+  (https://github.com/hamajyotan/active_record_compose/pull/90)
+  - Delegated attributes now integrate directly with `ActiveModel::AttributeMethods` (such as `#foo?` and custom
+    attribute method affixes) instead of relying on `method_missing`.
+* Use `object_id` for `WrappedModel` equality and hashing in `ComposedCollection`.
+  (https://github.com/hamajyotan/active_record_compose/pull/92)
+  - Prevents distinct model instances with the same `==` / `hash` (or whose `hash` changes on save) from colliding in `#models`.
 * Keep delegated attributes ordered after plain attributes when overriding.
   (https://github.com/hamajyotan/active_record_compose/pull/85)
   - When a plain attribute declared with `.attribute` is overridden by `.delegate_attribute`, `.attribute_names`,
     `#attribute_names`, and `#attributes` now consistently place delegated attributes after plain attributes.
+* Fix `before_commit` and `after_commit` callbacks with savepoint (`requires_new: true`) transactions.
+  (https://github.com/hamajyotan/active_record_compose/pull/97)
+* Avoid registering commit callbacks on an outer transaction when `#save` fails.
+  (https://github.com/hamajyotan/active_record_compose/pull/98)
+* Detect circular references in `TransactionSupport#connection_pools`.
+  (https://github.com/hamajyotan/active_record_compose/pull/95)
+  - Raises `ActiveRecordCompose::CircularReferenceError` instead of `SystemStackError` when saving circularly nested models.
+* Filter `nil` models before evaluating `:if` and `:destroy` options in `ComposedCollection`.
+  (https://github.com/hamajyotan/active_record_compose/pull/94)
+* Avoid evaluating overridden plain attributes in `#attributes`.
+  (https://github.com/hamajyotan/active_record_compose/pull/96)
 * Display `not available` in `#inspect` and `#pretty_print` when a delegated attribute raises `Module::DelegationError`.
   (https://github.com/hamajyotan/active_record_compose/pull/86)
   - Calling `#inspect` or `#pretty_print` when a delegation target is `nil` (without `allow_nil: true`)
     no longer raises `Module::DelegationError` and instead renders `not available` for that attribute.
+* Omit trailing space in `#inspect` when a model has no attributes.
+  (https://github.com/hamajyotan/active_record_compose/pull/91)
+* doc: Document delegation target initialization order and outer transaction atomicity behavior for `#save`.
+  (https://github.com/hamajyotan/active_record_compose/pull/89, https://github.com/hamajyotan/active_record_compose/pull/101)
 
 ## [1.4.1] - 2026-11-23
 
