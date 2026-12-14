@@ -21,6 +21,7 @@ More than a simple form object, ActiveRecordCompose is designed as a **business-
   - [Callback ordering with `#persisted?`](#callback-ordering-with-persisted)
   - [Notes on adding models dynamically](#notes-on-adding-models-dynamically)
   - [Notes on initialization order](#notes-on-initialization-order)
+  - [Notes on calling `#save` inside an existing transaction](#notes-on-calling-save-inside-an-existing-transaction)
 - [Sample Application](#sample-application)
 - [Links](#links)
 - [Development](#development)
