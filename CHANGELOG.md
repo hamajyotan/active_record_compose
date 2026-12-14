@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-14
+
 * Deprecate `#dup` and `#clone` on `ActiveRecordCompose::Model`.
   (https://github.com/hamajyotan/active_record_compose/pull/102)
   - Calling `#dup` or `#clone` now emits a deprecation warning via `ActiveRecordCompose.deprecator` and will raise `TypeError` in 1.5.0.
