@@ -116,6 +116,22 @@ module ActiveRecordCompose
     #
     def id = nil
 
+    # @deprecated Duplicating an `ActiveRecordCompose::Model` is deprecated and will raise `TypeError` in ActiveRecordCompose 1.5.0.
+    def dup
+      ActiveRecordCompose.deprecator.warn(
+        "Calling `#dup` on ActiveRecordCompose::Model is deprecated and will raise TypeError in ActiveRecordCompose 1.5.0."
+      )
+      super
+    end
+
+    # @deprecated Cloning an `ActiveRecordCompose::Model` is deprecated and will raise `TypeError` in ActiveRecordCompose 1.5.0.
+    def clone(freeze: nil)
+      ActiveRecordCompose.deprecator.warn(
+        "Calling `#clone` on ActiveRecordCompose::Model is deprecated and will raise TypeError in ActiveRecordCompose 1.5.0."
+      )
+      super
+    end
+
     private
 
     # Returns a collection of model elements to encapsulate.

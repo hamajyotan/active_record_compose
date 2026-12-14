@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+* Deprecate `#dup` and `#clone` on `ActiveRecordCompose::Model`.
+  (https://github.com/hamajyotan/active_record_compose/pull/102)
+  - Calling `#dup` or `#clone` now emits a deprecation warning via `ActiveRecordCompose.deprecator` and will raise `TypeError` in 1.5.0.
 * Use Rails 7.2+ `Transaction` callback API (`before_commit` / `after_commit` / `after_rollback`) instead of `add_transaction_record`.
   (https://github.com/hamajyotan/active_record_compose/pull/93)
   - Reduces reliance on ActiveRecord's private `add_transaction_record` API on Rails 7.2+ while preserving compatibility with Rails 7.1.

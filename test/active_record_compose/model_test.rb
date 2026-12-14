@@ -108,6 +108,30 @@ class ActiveRecordCompose::ModelTest < ActiveSupport::TestCase
     assert { model.attributes == { "foo" => "foobar", **valid_attributes.stringify_keys } }
   end
 
+  test "calling #dup emits a deprecation warning" do
+    model = ComposedModel.new
+
+    duped = assert_deprecated(/#dup.*1\.5\.0/, ActiveRecordCompose.deprecator) do
+      model.dup
+    end
+
+    assert { duped.is_a?(ComposedModel) }
+    refute { duped.equal?(model) }
+  end
+
+  test "calling #clone emits a deprecation warning" do
+    model = ComposedModel.new
+    model.freeze
+
+    cloned = assert_deprecated(/#clone.*1\.5\.0/, ActiveRecordCompose.deprecator) do
+      model.clone(freeze: false)
+    end
+
+    assert { cloned.is_a?(ComposedModel) }
+    refute { cloned.equal?(model) }
+    refute { cloned.frozen? }
+  end
+
   private
 
   def valid_attributes
