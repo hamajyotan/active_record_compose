@@ -260,4 +260,26 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
       assert { model.send(:transaction_coordinator).send(:transactions).empty? }
     end
   end
+
+  test "before_commit and after_commit both fire on a re-entrant save inside after_commit" do
+    tracer = []
+    pri_1 = Pri.new(tracer:, tag: "---- p")
+    sec_1 = Sec.new(tracer:, tag: "---- s")
+    resaved = false
+
+    klass = Class.new(ComposeModel) do
+      after_commit do
+        next if resaved
+
+        resaved = true
+        save!
+      end
+    end
+
+    model = klass.new(pri_1, sec_1, tracer:, tag: "")
+    model.save!
+
+    assert { tracer.count(": before_commit") == 2 }
+    assert { tracer.count(": after_commit") == 2 }
+  end
 end

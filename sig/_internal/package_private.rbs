@@ -165,7 +165,7 @@ module ActiveRecordCompose
       def final_transaction?: -> bool
       def all_finished?: -> bool
       def transactions: () -> Set[ActiveRecord::ConnectionAdapters::Transaction]
-      def with_transaction_cleanup: () { () -> void } -> void
+      def cleanup_transactions: () -> void
     end
   end
 
