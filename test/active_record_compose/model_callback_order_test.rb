@@ -262,4 +262,30 @@ class ActiveRecordCompose::ModelCallbackOrderTest < ActiveSupport::TestCase
       ]
     assert { tracer == expected }
   end
+
+  test "after_commit and after_rollback respect prepend: true when run_after_transaction_callbacks_in_order_defined is true" do
+    original = ActiveRecord.run_after_transaction_callbacks_in_order_defined
+    ActiveRecord.run_after_transaction_callbacks_in_order_defined = true
+
+    commit_tracer = []
+    commit_model_class = Class.new(ActiveRecordCompose::Model) do
+      after_commit { commit_tracer << :first }
+      after_commit { commit_tracer << :second }
+      after_commit(prepend: true) { commit_tracer << :prepended }
+    end
+    commit_model_class.new.save!
+    assert { commit_tracer == %i[prepended first second] }
+
+    rollback_tracer = []
+    rollback_model_class = Class.new(ActiveRecordCompose::Model) do
+      after_save { raise ActiveRecord::Rollback }
+      after_rollback { rollback_tracer << :first }
+      after_rollback { rollback_tracer << :second }
+      after_rollback(prepend: true) { rollback_tracer << :prepended }
+    end
+    rollback_model_class.new.save
+    assert { rollback_tracer == %i[prepended first second] }
+  ensure
+    ActiveRecord.run_after_transaction_callbacks_in_order_defined = original
+  end
 end

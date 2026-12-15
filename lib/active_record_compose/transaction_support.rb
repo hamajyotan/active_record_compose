@@ -47,38 +47,40 @@ module ActiveRecordCompose
     class_methods do
       # @private
       def before_commit(*args, &block)
-        set_options_for_callbacks!(args)
+        set_options_for_callbacks!(:before, args)
         set_callback(:before_commit, :before, *args, &block)
       end
 
       # Registers a block to be called after the transaction is fully committed.
       #
       def after_commit(*args, &block)
-        set_options_for_callbacks!(args, prepend_option)
+        set_options_for_callbacks!(:after, args)
         set_callback(:commit, :after, *args, &block)
       end
 
       # Registers a block to be called after the transaction is rolled back.
       #
       def after_rollback(*args, &block)
-        set_options_for_callbacks!(args, prepend_option)
+        set_options_for_callbacks!(:after, args)
         set_callback(:rollback, :after, *args, &block)
       end
 
       private
 
       # @private
-      def prepend_option
-        if ActiveRecord.run_after_transaction_callbacks_in_order_defined
-          { prepend: true }
+      def enforced_prepend_option(position, options)
+        if position == :after && ActiveRecord.run_after_transaction_callbacks_in_order_defined
+          { prepend: !options[:prepend] }
         else
           {}
         end
       end
 
       # @private
-      def set_options_for_callbacks!(args, enforced_options = {})
-        options = args.extract_options!.merge!(enforced_options)
+      def set_options_for_callbacks!(position, args, enforced_options = {})
+        options = args.extract_options!
+        enforced_options = enforced_options.merge(enforced_prepend_option(position, options))
+        options.merge!(enforced_options)
         args << options
       end
     end
