@@ -28,11 +28,12 @@ module ActiveRecordCompose
     # @return [Boolean] true on success, false on failure.
     def valid?(context = nil) = context_for_override_validation.with_override(context) { super }
 
-    # @!method validate(context = nil)
-    #   Alias for {#valid?}
-    #   @see #valid? Validation context.
-    #   @param context
-    #   @return [Boolean] true on success, false on failure.
+    # Alias for {#valid?}.
+    #
+    # @see #valid? Validation context.
+    # @param context Validation context.
+    # @return [Boolean] true on success, false on failure.
+    def validate(...) = valid?(...)
 
     # @!method validate!(context = nil)
     #   @see #valid?

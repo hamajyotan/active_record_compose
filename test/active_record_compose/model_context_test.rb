@@ -51,6 +51,36 @@ class ActiveRecordCompose::ModelContextTest < ActiveSupport::TestCase
     assert { model.errors.to_a.sort == expected_error_messasges.sort }
   end
 
+  test "if `context` is specified, then the `:on` validation on inner models will work on #validate operation." do
+    assert { new_model.validate(:education) }
+
+    model = new_model(email: "foo@example.com", age: 99)
+    refute { model.validate(:education) }
+    assert { model.errors.of_kind?(:email, :invalid) }
+    assert { model.errors.of_kind?(:age, :less_than_or_equal_to) }
+    expected_error_messages =
+      [
+        "Age must be less than or equal to 18",
+        "Email is invalid"
+      ]
+    assert { model.errors.to_a.sort == expected_error_messages.sort }
+  end
+
+  test "#validate dispatches dynamically when a subclass overrides #valid?" do
+    subclass = Class.new(ComposedModel) do
+      attr_reader :valid_called
+
+      def valid?(context = nil)
+        @valid_called = true
+        super
+      end
+    end
+
+    model = subclass.new(valid_attributes)
+    assert { model.validate(:education) }
+    assert { model.valid_called }
+  end
+
   test "#save without the `:context` option does not affect the `:on` specified validation." do
     assert_difference -> { Account.count } => 1, -> { Profile.count } => 1 do
       assert { new_model.save }
