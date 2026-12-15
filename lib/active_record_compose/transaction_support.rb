@@ -119,6 +119,11 @@ module ActiveRecordCompose
     def save!(**options) = with_transaction_returning_status { super }
 
     # @private
+    # Intentionally traverses all registered models without evaluating `:if` options.
+    # Evaluating `:if` here would increase the number of times user-defined conditions
+    # are invoked, and could omit a needed transaction if a `before_save` callback
+    # changes state such that `:if` becomes truthy before `save_models` runs.
+    # Opening an extra transaction for an excluded model is accepted in favor of safety.
     def connection_pools(visited = [])
       raise CircularReferenceDetected if visited.include?(object_id)
 
