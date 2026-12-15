@@ -107,8 +107,13 @@ module ActiveRecordCompose
       end
 
       if_option = binding.local_variable_get(:if)
-      if if_option.is_a?(Symbol)
+      case if_option
+      when nil, Proc
+        # valid
+      when Symbol
         if_option = symbol_proc_map[if_option]
+      else
+        raise ArgumentError, "Expected :if option to be a Symbol, Proc, or nil, got #{if_option.class}"
       end
 
       ActiveRecordCompose::WrappedModel.new(model, destroy:, if: if_option)
