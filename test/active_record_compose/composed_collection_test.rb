@@ -80,4 +80,13 @@ class ActiveRecordCompose::ComposedCollectionTest < ActiveSupport::TestCase
     assert { model.save! }
     assert { account.persisted? }
   end
+
+  test "push raises ArgumentError when :if option is not a Symbol, Proc, or nil" do
+    collection = ActiveRecordCompose::ComposedCollection.new(Object.new)
+    account = Account.new(name: "Alice", email: "alice@example.com")
+
+    assert_raises(ArgumentError) { collection.push(account, if: false) }
+    assert_raises(ArgumentError) { collection.push(account, if: true) }
+    assert_raises(ArgumentError) { collection.push(account, if: "method_name") }
+  end
 end

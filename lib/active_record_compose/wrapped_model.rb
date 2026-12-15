@@ -14,6 +14,9 @@ module ActiveRecordCompose
       @model = model
       @destroy_context_type = destroy
       @if_option = binding.local_variable_get(:if)
+      unless @if_option.nil? || @if_option.is_a?(Proc)
+        raise ArgumentError, "Expected :if option to be a Proc or nil, got #{@if_option.class}"
+      end
     end
 
     delegate :errors, to: :model
