@@ -40,13 +40,22 @@ module ActiveRecordCompose
 
     # Appends model to collection.
     #
+    # @example Using `:destroy` and `:if` options
+    #   models.push(profile, destroy: true)
+    #   models.push(profile, destroy: :blank_profile?)
+    #   models.push(profile, destroy: -> { blank_profile? })
+    #   models.push(profile, destroy: ->(m) { m.persisted? && blank_profile? })
+    #   models.push(operation_log, if: :output_log?)
+    #   models.push(operation_log, if: -> { output_log? })
+    #   models.push(operation_log, if: ->(m) { m.changed? })
+    #
     # @param model [Object] model instance
     # @param destroy [Boolean, Proc, Symbol] Controls whether the model should be destroyed.
     #   - Boolean: if `true`, the model will be destroyed.
-    #   - Proc: the model will be destroyed if the proc returns `true`.
+    #   - Proc: accepts 0 arguments or 1 argument (the target model); the model will be destroyed if it returns a truthy value.
     #   - Symbol: sends the symbol as a method to `owner`; if the result is truthy, the model will be destroyed.
-    # @param if [Proc, Symbol] Controls conditional inclusion in renewal.
-    #   - Proc: the proc is called, and if it returns `false`, the model is excluded.
+    # @param if [Proc, Symbol, nil] Controls conditional inclusion in renewal.
+    #   - Proc: accepts 0 arguments or 1 argument (the target model); if it returns a falsy value, the model is excluded.
     #   - Symbol: sends the symbol as a method to `owner`; if the result is falsy, the model is excluded.
     # @return [self] returns itself.
     def push(model, destroy: false, if: nil)
