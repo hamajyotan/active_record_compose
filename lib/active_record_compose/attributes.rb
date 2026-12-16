@@ -210,6 +210,11 @@ module ActiveRecordCompose
     def _write_attribute(...) = _require_attributes_initialized { super }
 
     # @private
+    def attribute=(...)
+      _write_attribute(...)
+    end
+
+    # @private
     def attribute(...) = _require_attributes_initialized { super }
 
     # @private

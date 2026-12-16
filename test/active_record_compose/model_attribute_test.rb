@@ -26,6 +26,12 @@ class ActiveRecordCompose::ModelAttributeTest < ActiveSupport::TestCase
       end
     assert { e.record == model }
     assert { e.message == "No attributes have been set. Is proper initialization performed, such as calling `super` in `initialize`?" }
+
+    e2 =
+      assert_raises(ActiveRecordCompose::UninitializedAttribute) do
+        model.send(:attribute=, "confirmation", true)
+      end
+    assert { e2.record == model }
   end
 
   test "Inspect works even if attributes are not initialized" do
