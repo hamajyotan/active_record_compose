@@ -124,6 +124,7 @@ module ActiveRecordCompose
     extend ActiveSupport::Callbacks::ClassMethods
 
     @transaction_coordinator: ActiveRecordCompose::TransactionSupport::TransactionCoordinator
+    @_persistence_attempted: bool?
 
     def self.before_commit: (*untyped) -> untyped
     def self.after_commit: (*untyped) -> untyped
@@ -138,6 +139,7 @@ module ActiveRecordCompose
 
     private
     def models: -> ComposedCollection
+    def save_models: (bang: bool, **untyped options) -> bool
     def default_ar_class: -> singleton(ActiveRecord::Base)
     def connection_pool: (?ar_class: singleton(ActiveRecord::Base)) -> ActiveRecord::ConnectionAdapters::ConnectionPool
     def with_pool_transaction_isolation_level: [T] (ActiveRecord::ConnectionAdapters::AbstractAdapter) { () -> T } -> T
