@@ -94,6 +94,8 @@ module ActiveRecordCompose
     extend ActiveSupport::Concern
     include Attributes
 
+    INSPECTING_KEY: Symbol
+
     def self.inspection_filter: () -> ActiveSupport::ParameterFilter
     def self.filter_attributes: () -> Array[untyped]
     def self.filter_attributes=: (Array[untyped]) -> void
@@ -101,6 +103,7 @@ module ActiveRecordCompose
     def pretty_print: (untyped q) -> void
 
     private
+    def with_inspect_recursion_guard: [T] (^() -> T on_recursion) { () -> T } -> T
     def format_attribute_for_inspect: (String name) -> String
     def format_for_inspect: (String name, untyped value) -> String
   end
