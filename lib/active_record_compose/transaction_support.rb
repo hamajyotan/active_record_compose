@@ -131,6 +131,7 @@ module ActiveRecordCompose
     def connection_pools(visited = [])
       raise CircularReferenceDetected if visited.include?(object_id)
 
+      root = visited.empty?
       visited += [ object_id ]
       pools =
         models.compact.flat_map do |model|
@@ -142,7 +143,7 @@ module ActiveRecordCompose
             [] # : Array[ActiveRecord::ConnectionAdapters::ConnectionPool]
           end
         end
-      pools << connection_pool if pools.blank?
+      pools << connection_pool if root && pools.blank?
       pools.uniq
     end
 
