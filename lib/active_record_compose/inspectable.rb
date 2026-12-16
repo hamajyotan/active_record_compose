@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "set"
 require "active_support/parameter_filter"
 require_relative "attributes"
 
@@ -48,28 +49,14 @@ module ActiveRecordCompose
       end.new(ActiveSupport::ParameterFilter::FILTERED).freeze
     private_constant :FILTERED_MASK
 
-    # In Rails 7.1, Module#delegate calls #inspect while building DelegationError
-    # messages, causing infinite recursion when #inspect reads a nil-target attribute.
-    # This workaround can be removed when support for Rails 7.1 is dropped.
-    if ActiveSupport.gem_version < Gem::Version.new("7.2")
-      module DelegationErrorInspectWorkaround
-        def inspect
-          return "#<#{self.class}>" if @_inspecting
-
-          @_inspecting = true
-          super
-        ensure
-          @_inspecting = false
-        end
-      end
-      private_constant :DelegationErrorInspectWorkaround
-    end
+    # @private
+    INSPECTING_KEY = :__active_record_compose_inspecting__
+    private_constant :INSPECTING_KEY
 
     # steep:ignore:end
 
     included do
       self.filter_attributes = []
-      prepend DelegationErrorInspectWorkaround if defined?(DelegationErrorInspectWorkaround) # steep:ignore
     end
 
     # steep:ignore:start
@@ -151,38 +138,55 @@ module ActiveRecordCompose
     # @return [String] formatted string representation of the record's attributes.
     # @see .filter_attributes
     def inspect
-      inspection =
-        if @attributes
-          attribute_names.map { "#{_1}: #{format_attribute_for_inspect(_1)}" }.join(", ")
-        else
-          "not initialized"
-        end
+      with_inspect_recursion_guard(-> { "#<#{self.class} ...>" }) do
+        inspection =
+          if @attributes
+            attribute_names.map { "#{_1}: #{format_attribute_for_inspect(_1)}" }.join(", ")
+          else
+            "not initialized"
+          end
 
-      inspection.empty? ? "#<#{self.class}>" : "#<#{self.class} #{inspection}>"
+        inspection.empty? ? "#<#{self.class}>" : "#<#{self.class} #{inspection}>"
+      end
     end
 
     # It takes a PP and pretty prints that record.
     #
     def pretty_print(pp)
-      pp.object_address_group(self) do
-        if @attributes
-          pp.seplist(attribute_names, proc { pp.text "," }) do |attr|
-            pp.breakable " "
-            pp.group(1) do
-              pp.text attr
-              pp.text ":"
-              pp.breakable
-              pp.text format_attribute_for_inspect(attr)
+      with_inspect_recursion_guard(-> { pp.text "#<#{self.class} ...>" }) do
+        pp.object_address_group(self) do
+          if @attributes
+            pp.seplist(attribute_names, proc { pp.text "," }) do |attr|
+              pp.breakable " "
+              pp.group(1) do
+                pp.text attr
+                pp.text ":"
+                pp.breakable
+                pp.text format_attribute_for_inspect(attr)
+              end
             end
+          else
+            pp.breakable " "
+            pp.text "not initialized"
           end
-        else
-          pp.breakable " "
-          pp.text "not initialized"
         end
       end
     end
 
     private
+
+    # @private
+    def with_inspect_recursion_guard(on_recursion)
+      inspecting = (Thread.current[INSPECTING_KEY] ||= Set.new)
+      return on_recursion.call unless inspecting.add?(object_id)
+
+      begin
+        yield
+      ensure
+        inspecting.delete(object_id)
+        Thread.current[INSPECTING_KEY] = nil if inspecting.empty?
+      end
+    end
 
     # @private
     def format_attribute_for_inspect(name)

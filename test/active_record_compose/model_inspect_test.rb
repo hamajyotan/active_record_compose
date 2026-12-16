@@ -226,6 +226,53 @@ class ActiveRecordCompose::ModelInspectTest < ActiveSupport::TestCase
     assert { model.inspect == "#<Klass>" }
   end
 
+  test "inspect and pretty_print guard against circular attribute references" do
+    klass =
+      Class.new(ActiveRecordCompose::Model) do
+        def self.to_s = "Node"
+
+        attribute :name, :string
+        attribute :other
+      end
+
+    node = klass.new(name: "self")
+    node.other = node
+
+    assert { node.inspect == '#<Node name: "self", other: #<Node ...>>' }
+    assert_pretty_inspect(node, <<~PRETTY_INSPECT)
+      #{Kernel.instance_method(:to_s).bind_call(node).chop}
+       name: "self",
+       other: #<Node ...>>
+    PRETTY_INSPECT
+
+    a = klass.new(name: "a")
+    b = klass.new(name: "b", other: a)
+    a.other = b
+
+    assert { a.inspect == '#<Node name: "a", other: #<Node name: "b", other: #<Node ...>>>' }
+  end
+
+  test "inspect works on a frozen model even when a delegated attribute target is nil" do
+    klass =
+      Class.new(ActiveRecordCompose::Model) do
+        def self.to_s = "Klass"
+
+        def initialize(account = nil)
+          @account = account
+          super()
+        end
+
+        attribute :memo, :string, default: "hello"
+        delegate_attribute :name, to: :account
+
+        private attr_reader :account
+      end
+
+    model = klass.new(nil).freeze
+
+    assert { model.inspect == '#<Klass memo: "hello", name: not available>' }
+  end
+
   private
 
   def assert_pretty_inspect(object, expected)
