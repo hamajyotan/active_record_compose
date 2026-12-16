@@ -12,6 +12,7 @@ class ActiveRecordCompose::ModelCallbackAbortTest < ActiveSupport::TestCase
 
     attribute :throw_flag, :boolean, default: false
     attribute :after_save_called, :boolean, default: false
+    attribute :after_rollback_called, :boolean, default: false
 
     delegate_attribute :name, :email, to: :account
 
@@ -20,6 +21,7 @@ class ActiveRecordCompose::ModelCallbackAbortTest < ActiveSupport::TestCase
     end
 
     after_save { self.after_save_called = true }
+    after_rollback { self.after_rollback_called = true }
 
     private
 
@@ -44,5 +46,36 @@ class ActiveRecordCompose::ModelCallbackAbortTest < ActiveSupport::TestCase
       refute { model.save }
     end
     refute { model.after_save_called }
+    refute { model.after_rollback_called }
+  end
+
+  test "when a model is reused and a subsequent save aborts in before_save, after_rollback is not fired" do
+    model = CallbackWithAbort.new
+    model.assign_attributes(name: "foo", email: "foo@example.com", throw_flag: false)
+
+    assert { model.save }
+    refute { model.after_rollback_called }
+
+    model.throw_flag = true
+    refute { model.save }
+    refute { model.after_rollback_called }
+  end
+
+  test "when save fails after entering persistence (e.g. in after_save), after_rollback is fired" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account = Account.new)
+        super()
+        models << account
+      end
+
+      attribute :after_rollback_called, :boolean, default: false
+
+      after_save { raise ActiveRecord::Rollback }
+      after_rollback { self.after_rollback_called = true }
+    end
+
+    model = klass.new(Account.new(name: "foo", email: "foo@example.com"))
+    refute { model.save }
+    assert { model.after_rollback_called }
   end
 end

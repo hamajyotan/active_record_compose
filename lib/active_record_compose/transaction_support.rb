@@ -145,7 +145,16 @@ module ActiveRecordCompose
     private
 
     # @private
+    def save_models(bang:, **options)
+      @_persistence_attempted = true
+      super # steep:ignore
+    end
+
+    # @private
     def with_transaction_returning_status(&block)
+      previous_persistence_attempted = !!@_persistence_attempted
+      @_persistence_attempted = false
+
       procs = connection_pools.inject(block) do |inner_proc, pool|
         -> do
           pool.with_connection do |connection|
@@ -164,7 +173,7 @@ module ActiveRecordCompose
                   succeeded = true
                   result
                 ensure
-                  if succeeded || ensure_finalize
+                  if succeeded || (ensure_finalize && @_persistence_attempted)
                     register_transaction_callbacks(connection, ensure_finalize, added:)
                   elsif added
                     transaction_coordinator.delete_transaction(tran)
@@ -176,6 +185,8 @@ module ActiveRecordCompose
         end
       end
       procs.call || false
+    ensure
+      @_persistence_attempted = previous_persistence_attempted # steep:ignore
     end
 
     # @private
