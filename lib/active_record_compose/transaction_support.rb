@@ -178,7 +178,7 @@ module ActiveRecordCompose
                   succeeded = true
                   result
                 ensure
-                  if succeeded || (ensure_finalize && @_persistence_attempted)
+                  if succeeded || @_persistence_attempted
                     register_transaction_callbacks(connection, tran, ensure_finalize, added:)
                   elsif added
                     transaction_coordinator.delete_transaction(tran)

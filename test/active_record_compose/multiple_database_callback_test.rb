@@ -236,4 +236,28 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
     assert { tracer.count(": after_commit") == 0 }
     assert { tracer.count(": after_rollback") == 1 }
   end
+
+  test "after_rollback fires consistently regardless of model order when only one DB has an outer transaction" do
+    [
+      ->(pri, sec) { [ pri, sec ] },
+      ->(pri, sec) { [ sec, pri ] }
+    ].each do |order|
+      tracer = []
+      pri = Pri.new(tracer:, tag: "---- p")
+      sec = Sec.new(tracer:, tag: "---- s")
+      failing_class = Class.new(ComposeModel) do
+        after_save { raise "boom" }
+      end
+      model = failing_class.new(*order.call(pri, sec), tracer:, tag: "")
+
+      assert_raises(RuntimeError) do
+        ApplicationRecord.transaction do
+          model.save!
+        end
+      end
+
+      assert { tracer.count(": after_rollback") == 1 }
+      assert { model.send(:transaction_coordinator).send(:transactions).empty? }
+    end
+  end
 end
