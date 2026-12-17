@@ -149,7 +149,8 @@ module ActiveRecordCompose
     def connection_pool: (?ar_class: singleton(ActiveRecord::Base)) -> ActiveRecord::ConnectionAdapters::ConnectionPool
     def with_pool_transaction_isolation_level: [T] (ActiveRecord::ConnectionAdapters::AbstractAdapter) { () -> T } -> T
     def transaction_coordinator: () -> ActiveRecordCompose::TransactionSupport::TransactionCoordinator
-    def register_transaction_callbacks: (ActiveRecord::ConnectionAdapters::AbstractAdapter, bool, added: bool) -> void
+    def register_transaction_callbacks: (ActiveRecord::ConnectionAdapters::AbstractAdapter, ActiveRecord::ConnectionAdapters::Transaction, bool, added: bool) -> void
+    def build_legacy_transaction_callback_record: (ActiveRecord::ConnectionAdapters::Transaction) -> untyped
 
     class TransactionCoordinator
       @transactions: Set[ActiveRecord::ConnectionAdapters::Transaction]
@@ -157,7 +158,7 @@ module ActiveRecordCompose
 
       def add_transaction: (ActiveRecord::ConnectionAdapters::Transaction) -> bool
       def delete_transaction: (ActiveRecord::ConnectionAdapters::Transaction) -> void
-      def on_after_transaction: () { () -> void } -> void
+      def on_after_transaction: (?ActiveRecord::ConnectionAdapters::Transaction?) { () -> void } -> void
       def on_before_comitted: () { () -> void } -> void
 
       private

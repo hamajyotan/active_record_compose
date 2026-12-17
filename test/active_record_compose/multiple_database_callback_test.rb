@@ -193,4 +193,47 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
       ]
     assert { tracer == expected }
   end
+
+  test "before_commit and after_commit still fire when first savepoint commits and second savepoint rolls back" do
+    tracer = []
+    pri_1 = Pri.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri_1, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      ApplicationRecord.transaction(requires_new: true) do
+        model.save!
+      end
+      ApplicationRecord.transaction(requires_new: true) do
+        model.save!
+        raise ActiveRecord::Rollback
+      end
+    end
+
+    assert { Pri.exists?(pri_1.id) }
+    assert { tracer.include?(": before_commit") }
+    assert { tracer.include?(": after_commit") }
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+  end
+
+  test "after_rollback fires once when two sibling savepoints commit and outer transaction rolls back" do
+    tracer = []
+    pri_1 = Pri.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri_1, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      ApplicationRecord.transaction(requires_new: true) do
+        model.save!
+      end
+      ApplicationRecord.transaction(requires_new: true) do
+        model.save!
+      end
+      raise ActiveRecord::Rollback
+    end
+
+    refute { Pri.exists?(pri_1.id) }
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+  end
 end

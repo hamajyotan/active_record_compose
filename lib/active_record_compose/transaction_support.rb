@@ -179,7 +179,7 @@ module ActiveRecordCompose
                   result
                 ensure
                   if succeeded || (ensure_finalize && @_persistence_attempted)
-                    register_transaction_callbacks(connection, ensure_finalize, added:)
+                    register_transaction_callbacks(connection, tran, ensure_finalize, added:)
                   elsif added
                     transaction_coordinator.delete_transaction(tran)
                   end
@@ -195,18 +195,34 @@ module ActiveRecordCompose
     end
 
     # @private
-    def register_transaction_callbacks(connection, ensure_finalize, added:)
+    def register_transaction_callbacks(connection, tran, ensure_finalize, added:)
+      return unless added
+
       current_transaction = connection.current_transaction
       if current_transaction.respond_to?(:before_commit)
-        return unless added
-
         current_transaction.before_commit { before_committed! }
-        current_transaction.after_commit { committed! }
-        current_transaction.after_rollback { rolledback! }
+        current_transaction.after_commit { transaction_coordinator.on_after_transaction(tran) { _run_commit_callbacks } }
+        current_transaction.after_rollback { transaction_coordinator.on_after_transaction(tran) { _run_rollback_callbacks } }
       else
-        connection.add_transaction_record(self, ensure_finalize || has_transactional_callbacks?)
+        record = build_legacy_transaction_callback_record(tran)
+        connection.add_transaction_record(record, ensure_finalize || has_transactional_callbacks?)
       end
     end
+
+    # @private
+    # steep:ignore:start
+    def build_legacy_transaction_callback_record(tran)
+      tran.build_callback_record(
+        before_commit: -> { before_committed! },
+        after_commit: ->(should_run_callbacks) {
+          transaction_coordinator.on_after_transaction(tran) { _run_commit_callbacks if should_run_callbacks }
+        },
+        after_rollback: ->(should_run_callbacks) {
+          transaction_coordinator.on_after_transaction(tran) { _run_rollback_callbacks if should_run_callbacks }
+        }
+      )
+    end
+    # steep:ignore:end
 
     # @private
     def transaction_coordinator = @transaction_coordinator ||= TransactionCoordinator.new
