@@ -78,4 +78,35 @@ class ActiveRecordCompose::ModelCallbackAbortTest < ActiveSupport::TestCase
     refute { model.save }
     assert { model.after_rollback_called }
   end
+
+  test "when update aborts in before_save, after_rollback is not fired" do
+    model = CallbackWithAbort.new
+    assert_no_changes -> { Account.count } do
+      refute { model.update(name: "foo", email: "foo@example.com", throw_flag: true) }
+    end
+    refute { model.after_save_called }
+    refute { model.after_rollback_called }
+  end
+
+  test "when update fails after entering persistence (e.g. in after_save), after_rollback is fired" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account = Account.new)
+        @account = account
+        super()
+        models << account
+      end
+
+      attribute :after_rollback_called, :boolean, default: false
+      delegate_attribute :name, :email, to: :account
+
+      after_save { raise ActiveRecord::Rollback }
+      after_rollback { self.after_rollback_called = true }
+
+      private attr_reader :account
+    end
+
+    model = klass.new
+    refute { model.update(name: "foo", email: "foo@example.com") }
+    assert { model.after_rollback_called }
+  end
 end
