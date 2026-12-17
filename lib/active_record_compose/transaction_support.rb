@@ -118,6 +118,10 @@ module ActiveRecordCompose
 
     def save!(**options) = with_transaction_returning_status { super }
 
+    def update(attributes) = with_transaction_returning_status { super } # steep:ignore
+
+    def update!(attributes) = with_transaction_returning_status { super } # steep:ignore
+
     # @private
     # Intentionally traverses all registered models without evaluating `:if` options.
     # Evaluating `:if` here would increase the number of times user-defined conditions
@@ -152,7 +156,8 @@ module ActiveRecordCompose
 
     # @private
     def with_transaction_returning_status(&block)
-      previous_persistence_attempted = !!@_persistence_attempted
+      outermost = @_persistence_attempted.nil?
+      previous_persistence_attempted = @_persistence_attempted
       @_persistence_attempted = false
 
       procs = connection_pools.inject(block) do |inner_proc, pool|
@@ -186,7 +191,7 @@ module ActiveRecordCompose
       end
       procs.call || false
     ensure
-      @_persistence_attempted = previous_persistence_attempted # steep:ignore
+      @_persistence_attempted = outermost ? nil : (previous_persistence_attempted || @_persistence_attempted) # steep:ignore
     end
 
     # @private

@@ -132,6 +132,62 @@ class ActiveRecordCompose::ModelTest < ActiveSupport::TestCase
     refute { cloned.frozen? }
   end
 
+  test "#update rolls back database side-effects from assign_attributes when validation fails" do
+    account = Account.create!(name: "Alice", email: "alice@example.com")
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account)
+        @account = account
+        super()
+        models << account
+      end
+
+      attribute :after_rollback_called, :boolean, default: false
+
+      delegate_attribute :name, :profile, to: :account
+      after_rollback { self.after_rollback_called = true }
+
+      private attr_reader :account
+    end
+
+    model = klass.new(account)
+    new_profile = Profile.new(firstname: "New", lastname: "Name", age: 25)
+
+    assert_no_changes -> { Profile.count } do
+      refute { model.update(profile: new_profile, name: "") }
+    end
+    refute { model.after_rollback_called }
+  end
+
+  test "#update! rolls back database side-effects from assign_attributes when validation fails" do
+    account = Account.create!(name: "Alice", email: "alice@example.com")
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def self.name = "UpdateBangTestModel"
+
+      def initialize(account)
+        @account = account
+        super()
+        models << account
+      end
+
+      attribute :after_rollback_called, :boolean, default: false
+
+      delegate_attribute :name, :profile, to: :account
+      after_rollback { self.after_rollback_called = true }
+
+      private attr_reader :account
+    end
+
+    model = klass.new(account)
+    new_profile = Profile.new(firstname: "New", lastname: "Name", age: 25)
+
+    assert_no_changes -> { Profile.count } do
+      assert_raises(ActiveRecord::RecordInvalid) do
+        model.update!(profile: new_profile, name: "")
+      end
+    end
+    refute { model.after_rollback_called }
+  end
+
   private
 
   def valid_attributes
