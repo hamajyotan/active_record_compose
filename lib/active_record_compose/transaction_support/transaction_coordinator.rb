@@ -29,8 +29,13 @@ module ActiveRecordCompose
       # It processes after_commit/after_rollback only immediately
       # after all transactions are closed.
       #
-      def on_after_transaction
-        return unless all_finished?
+      def on_after_transaction(active_transaction = nil)
+        if active_transaction
+          return unless transactions.delete?(active_transaction)
+          return unless transactions.empty?
+        else
+          return unless all_finished?
+        end
 
         with_transaction_cleanup { yield }
       end
