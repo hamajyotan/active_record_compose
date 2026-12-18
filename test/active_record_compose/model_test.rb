@@ -188,6 +188,31 @@ class ActiveRecordCompose::ModelTest < ActiveSupport::TestCase
     refute { model.after_rollback_called }
   end
 
+  if ActiveModel.version >= Gem::Version.new("8.0")
+    test "calling #valid?, #invalid?, and #validate on a frozen model works" do
+      valid_model = ComposedModel.new.tap { _1.assign_attributes(valid_attributes) }.freeze
+      assert { valid_model.valid? }
+      refute { valid_model.invalid? }
+      assert { valid_model.validate }
+      refute { valid_model.valid?(:education) }
+
+      invalid_model = ComposedModel.new.tap { _1.assign_attributes(invalid_attributes) }.freeze
+      refute { invalid_model.valid? }
+      assert { invalid_model.invalid? }
+      refute { invalid_model.validate }
+      assert { invalid_model.errors.present? }
+
+      plain_class = Class.new(ActiveRecordCompose::Model) do
+        attribute :name, :string
+        validates :name, presence: true
+      end
+      plain_valid = plain_class.new(name: "Alice").freeze
+      assert { plain_valid.valid? }
+      plain_invalid = plain_class.new(name: "").freeze
+      refute { plain_invalid.valid? }
+    end
+  end
+
   private
 
   def valid_attributes

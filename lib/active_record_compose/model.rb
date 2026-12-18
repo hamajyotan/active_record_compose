@@ -132,6 +132,12 @@ module ActiveRecordCompose
       super
     end
 
+    # @private
+    def freeze
+      models
+      super
+    end
+
     private
 
     # Returns a collection of model elements to encapsulate.
