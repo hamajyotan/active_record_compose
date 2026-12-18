@@ -103,6 +103,9 @@ module ActiveRecordCompose
       #   delegate_attribute :bio, to: :profile, allow_nil: true
       # @see Module#delegate for similar behavior in ActiveSupport
       def delegate_attribute(*attributes, to:, allow_nil: false)
+        unless to.is_a?(Symbol) || to.is_a?(String)
+          raise ArgumentError, "Expected :to option to be a Symbol or String, got #{to.class}"
+        end
         if to.start_with?("@")
           raise ArgumentError, "Instance variables cannot be specified in delegate to. (#{to})"
         end
