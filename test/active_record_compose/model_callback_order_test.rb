@@ -288,4 +288,29 @@ class ActiveRecordCompose::ModelCallbackOrderTest < ActiveSupport::TestCase
   ensure
     ActiveRecord.run_after_transaction_callbacks_in_order_defined = original
   end
+
+  test "after_commit and after_rollback do not mutate frozen or shared options hashes" do
+    original = ActiveRecord.run_after_transaction_callbacks_in_order_defined
+    ActiveRecord.run_after_transaction_callbacks_in_order_defined = true
+
+    frozen_options = { if: -> { true } }.freeze
+    shared_options = { if: -> { true } }
+    tracer = []
+
+    model_class = Class.new(ActiveRecordCompose::Model) do
+      after_commit :first_cb, frozen_options
+      after_commit :second_cb, shared_options
+      after_commit :third_cb, shared_options
+
+      define_method(:first_cb) { tracer << :first }
+      define_method(:second_cb) { tracer << :second }
+      define_method(:third_cb) { tracer << :third }
+    end
+
+    model_class.new.save!
+    assert { tracer == %i[first second third] }
+    assert { shared_options.keys == [ :if ] }
+  ensure
+    ActiveRecord.run_after_transaction_callbacks_in_order_defined = original
+  end
 end

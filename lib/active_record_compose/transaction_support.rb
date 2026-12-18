@@ -80,8 +80,7 @@ module ActiveRecordCompose
       def set_options_for_callbacks!(position, args, enforced_options = {})
         options = args.extract_options!
         enforced_options = enforced_options.merge(enforced_prepend_option(position, options))
-        options.merge!(enforced_options)
-        args << options
+        args << options.merge(enforced_options)
       end
     end
 
