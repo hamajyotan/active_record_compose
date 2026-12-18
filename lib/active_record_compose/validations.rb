@@ -35,6 +35,12 @@ module ActiveRecordCompose
     # @return [Boolean] true on success, false on failure.
     def validate(...) = valid?(...)
 
+    # @private
+    def freeze
+      context_for_override_validation
+      super
+    end
+
     # @!method validate!(context = nil)
     #   @see #valid?
     #   Runs all the validations within the specified context.
