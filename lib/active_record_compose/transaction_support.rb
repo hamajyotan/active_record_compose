@@ -117,9 +117,9 @@ module ActiveRecordCompose
 
     def save!(**options) = with_transaction_returning_status { super }
 
-    def update(attributes) = with_transaction_returning_status { super } # steep:ignore
+    def update(attributes) = with_transaction_returning_status(track_group: false) { super } # steep:ignore
 
-    def update!(attributes) = with_transaction_returning_status { super } # steep:ignore
+    def update!(attributes) = with_transaction_returning_status(track_group: false) { super } # steep:ignore
 
     # @private
     # Intentionally traverses all registered models without evaluating `:if` options.
@@ -155,13 +155,11 @@ module ActiveRecordCompose
     end
 
     # @private
-    def with_transaction_returning_status(&block)
+    def with_transaction_returning_status(track_group: true, &block)
       outermost = @_persistence_attempted.nil?
       previous_persistence_attempted = @_persistence_attempted
       @_persistence_attempted = false
-      previous_save_group = @_current_save_group
-      save_group = outermost ? transaction_coordinator.start_group : @_current_save_group
-      @_current_save_group = save_group
+      save_group = track_group ? transaction_coordinator.start_group : nil
 
       procs = connection_pools.inject(block) do |inner_proc, pool|
         -> do
@@ -196,7 +194,6 @@ module ActiveRecordCompose
       procs.call || false
     ensure
       @_persistence_attempted = outermost ? nil : (previous_persistence_attempted || @_persistence_attempted) # steep:ignore
-      @_current_save_group = outermost ? nil : previous_save_group # steep:ignore
     end
 
     # @private
