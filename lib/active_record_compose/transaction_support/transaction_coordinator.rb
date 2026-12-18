@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
-require "set"
-
 module ActiveRecordCompose
   module TransactionSupport
     # @private
     class TransactionCoordinator
-      def add_transaction(active_transaction)
-        !transactions.add?(active_transaction).nil?
+      def add_transaction(active_transaction, connection_id)
+        return false if transactions.key?(active_transaction)
+
+        transactions[active_transaction] = connection_id
+        true
       end
 
       def delete_transaction(active_transaction)
@@ -31,7 +32,9 @@ module ActiveRecordCompose
       #
       def on_after_transaction(active_transaction = nil)
         if active_transaction
-          return unless transactions.delete?(active_transaction)
+          return unless transactions.key?(active_transaction)
+
+          transactions.delete(active_transaction)
           return unless transactions.empty?
         else
           return unless all_finished?
@@ -44,15 +47,15 @@ module ActiveRecordCompose
       private
 
       def cleanup_transactions
-        transactions.reject! { _1.closed? }
+        transactions.reject! { |tran, _| tran.closed? }
         @before_commit_dispatched = false if transactions.empty?
       end
 
-      def final_transaction? = transactions.any? && transactions.count { !_1.closed? } <= 1
+      def final_transaction? = transactions.any? && transactions.values.uniq.size <= 1
 
-      def all_finished? = transactions.any? && transactions.all? { _1.closed? }
+      def all_finished? = transactions.any? && transactions.keys.all? { _1.closed? }
 
-      def transactions = @transactions ||= Set.new
+      def transactions = @transactions ||= {}
     end
   end
 end

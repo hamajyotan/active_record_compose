@@ -168,7 +168,7 @@ module ActiveRecordCompose
 
               connection.transaction do |tran|
                 tran ||= ActiveTransaction.new(connection.current_transaction) # steep:ignore
-                added = transaction_coordinator.add_transaction(tran)
+                added = transaction_coordinator.add_transaction(tran, connection.object_id)
                 succeeded = false
 
                 begin

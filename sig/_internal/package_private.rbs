@@ -153,10 +153,10 @@ module ActiveRecordCompose
     def build_legacy_transaction_callback_record: (ActiveRecord::ConnectionAdapters::Transaction) -> untyped
 
     class TransactionCoordinator
-      @transactions: Set[ActiveRecord::ConnectionAdapters::Transaction]
+      @transactions: Hash[ActiveRecord::ConnectionAdapters::Transaction, Integer]
       @before_commit_dispatched: bool
 
-      def add_transaction: (ActiveRecord::ConnectionAdapters::Transaction) -> bool
+      def add_transaction: (ActiveRecord::ConnectionAdapters::Transaction, Integer) -> bool
       def delete_transaction: (ActiveRecord::ConnectionAdapters::Transaction) -> void
       def on_after_transaction: (?ActiveRecord::ConnectionAdapters::Transaction?) { () -> void } -> void
       def on_before_comitted: () { () -> void } -> void
@@ -164,7 +164,7 @@ module ActiveRecordCompose
       private
       def final_transaction?: -> bool
       def all_finished?: -> bool
-      def transactions: () -> Set[ActiveRecord::ConnectionAdapters::Transaction]
+      def transactions: () -> Hash[ActiveRecord::ConnectionAdapters::Transaction, Integer]
       def cleanup_transactions: () -> void
     end
   end
