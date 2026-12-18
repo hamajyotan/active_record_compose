@@ -3,77 +3,79 @@
 ## [1.4.2] - 2026-12-14
 
 * Deprecate `#dup` and `#clone` on `ActiveRecordCompose::Model`.
-  (https://github.com/hamajyotan/active_record_compose/pull/102)
+  ([#102](https://github.com/hamajyotan/active_record_compose/pull/102))
   - Calling `#dup` or `#clone` now emits a deprecation warning via `ActiveRecordCompose.deprecator` and will raise `TypeError` in 1.5.0.
 * Use Rails 7.2+ `Transaction` callback API (`before_commit` / `after_commit` / `after_rollback`) instead of `add_transaction_record`.
-  (https://github.com/hamajyotan/active_record_compose/pull/93)
+  ([#93](https://github.com/hamajyotan/active_record_compose/pull/93))
   - Reduces reliance on ActiveRecord's private `add_transaction_record` API on Rails 7.2+ while preserving compatibility with Rails 7.1.
 * Generate attribute methods directly for delegated attributes.
-  (https://github.com/hamajyotan/active_record_compose/pull/90)
+  ([#90](https://github.com/hamajyotan/active_record_compose/pull/90))
   - Delegated attributes now integrate directly with `ActiveModel::AttributeMethods` (such as `#foo?` and custom
     attribute method affixes) instead of relying on `method_missing`.
 * Use `object_id` for `WrappedModel` equality and hashing in `ComposedCollection`.
-  (https://github.com/hamajyotan/active_record_compose/pull/92)
+  ([#92](https://github.com/hamajyotan/active_record_compose/pull/92))
   - Prevents distinct model instances with the same `==` / `hash` (or whose `hash` changes on save) from colliding in `#models`.
 * Keep delegated attributes ordered after plain attributes when overriding.
-  (https://github.com/hamajyotan/active_record_compose/pull/85)
+  ([#85](https://github.com/hamajyotan/active_record_compose/pull/85))
   - When a plain attribute declared with `.attribute` is overridden by `.delegate_attribute`, `.attribute_names`,
     `#attribute_names`, and `#attributes` now consistently place delegated attributes after plain attributes.
 * Fix `before_commit` and `after_commit` callbacks with savepoint (`requires_new: true`) transactions.
-  (https://github.com/hamajyotan/active_record_compose/pull/97)
+  ([#97](https://github.com/hamajyotan/active_record_compose/pull/97))
 * Avoid registering commit callbacks on an outer transaction when `#save` fails.
-  (https://github.com/hamajyotan/active_record_compose/pull/98)
+  ([#98](https://github.com/hamajyotan/active_record_compose/pull/98))
 * Detect circular references in `TransactionSupport#connection_pools`.
-  (https://github.com/hamajyotan/active_record_compose/pull/95)
+  ([#95](https://github.com/hamajyotan/active_record_compose/pull/95))
   - Raises `ActiveRecordCompose::CircularReferenceDetected` instead of `SystemStackError` when saving circularly nested models.
 * Filter `nil` models before evaluating `:if` and `:destroy` options in `ComposedCollection`.
-  (https://github.com/hamajyotan/active_record_compose/pull/94)
+  ([#94](https://github.com/hamajyotan/active_record_compose/pull/94))
 * Avoid evaluating overridden plain attributes in `#attributes`.
-  (https://github.com/hamajyotan/active_record_compose/pull/96)
+  ([#96](https://github.com/hamajyotan/active_record_compose/pull/96))
 * Display `not available` in `#inspect` and `#pretty_print` when a delegated attribute raises `Module::DelegationError`.
-  (https://github.com/hamajyotan/active_record_compose/pull/86)
+  ([#86](https://github.com/hamajyotan/active_record_compose/pull/86))
   - Calling `#inspect` or `#pretty_print` when a delegation target is `nil` (without `allow_nil: true`)
     no longer raises `Module::DelegationError` and instead renders `not available` for that attribute.
 * Omit trailing space in `#inspect` when a model has no attributes.
-  (https://github.com/hamajyotan/active_record_compose/pull/91)
+  ([#91](https://github.com/hamajyotan/active_record_compose/pull/91))
 * doc: Document delegation target initialization order and outer transaction atomicity behavior for `#save`.
-  (https://github.com/hamajyotan/active_record_compose/pull/89, https://github.com/hamajyotan/active_record_compose/pull/101)
+  ([#89](https://github.com/hamajyotan/active_record_compose/pull/89),
+  [#101](https://github.com/hamajyotan/active_record_compose/pull/101))
 
 ## [1.4.1] - 2026-11-23
 
 * Fix attribute methods resolved via `method_missing` reading all delegated attributes.
-  (https://github.com/hamajyotan/active_record_compose/pull/80)
+  ([#80](https://github.com/hamajyotan/active_record_compose/pull/80))
   - When generated attribute methods are removed (e.g. by calling `attribute_method_suffix` after declaring attributes),
     attribute methods such as `#foo`, `#foo?` were resolved by building the whole `#attributes` hash.
   - As a result, they raised `ActiveSupport::DelegationError` when the delegation target of an unrelated attribute was nil.
   - Attribute methods are now determined by attribute name only, without reading any attribute values.
 * Reset `@transaction_coordinator` on `#dup`.
-  (https://github.com/hamajyotan/active_record_compose/pull/83)
+  ([#83](https://github.com/hamajyotan/active_record_compose/pull/83))
   - Duplicating a model inside a transaction no longer shares `@transaction_coordinator` with the original instance.
 * Fix overriding and redeclaring attributes with `delegate_attribute`.
-  (https://github.com/hamajyotan/active_record_compose/pull/84)
+  ([#84](https://github.com/hamajyotan/active_record_compose/pull/84))
   - Remove conflicting `delegated_attributes` entries and delegation methods when `.attribute` is declared with the same name, and deduplicate `attribute_names`.
 * refactor: Refactor `define_delegated_attribute` and optimize `#attributes` merging.
-  (https://github.com/hamajyotan/active_record_compose/pull/81, https://github.com/hamajyotan/active_record_compose/pull/82)
+  ([#81](https://github.com/hamajyotan/active_record_compose/pull/81),
+  [#82](https://github.com/hamajyotan/active_record_compose/pull/82))
 
 ## [1.4.0] - 2026-10-14
 
 * Use a dedicated deprecator for deprecated APIs.
-  (https://github.com/hamajyotan/active_record_compose/pull/75)
+  ([#75](https://github.com/hamajyotan/active_record_compose/pull/75))
 * Fix `before_commit` callback timing for transactions spanning multiple database connections.
-  (https://github.com/hamajyotan/active_record_compose/pull/76)
+  ([#76](https://github.com/hamajyotan/active_record_compose/pull/76))
   - Ensure that `before_commit` callbacks are invoked at the appropriate point before the outermost transaction commits.
   - Leave behavior unchanged when all models use a single database connection.
 * Perform validations outside a transaction.
-  (https://github.com/hamajyotan/active_record_compose/pull/78)
+  ([#78](https://github.com/hamajyotan/active_record_compose/pull/78))
 * Execute inner models' `after_commit` callbacks before outer models' callbacks.
-  (https://github.com/hamajyotan/active_record_compose/pull/79)
+  ([#79](https://github.com/hamajyotan/active_record_compose/pull/79))
 * Add `ActiveRecordCompose::UninitializedAttribute#record`.
 
 ## [1.3.0] - 2026-08-09
 
 * Support secondary and multiple database
-  (https://github.com/hamajyotan/active_record_compose/pull/74)
+  ([#74](https://github.com/hamajyotan/active_record_compose/pull/74))
   - When models connecting to different databases are used together, the system behaves in a manner simulating a two-phase commit.
   - Due to the nature of the ActiveRecord API supported by Rails, a true two-phase commit is not implemented; instead, transactions are nested when multiple database connections are involved.
   - Note that operations remain unchanged when all models belong to a single primary database.
@@ -81,19 +83,19 @@
 ## [1.2.1] - 2026-03-21
 
 * Improved clarity of error when accessing uninitialized attributes.
-  (https://github.com/hamajyotan/active_record_compose/pull/71)
+  ([#71](https://github.com/hamajyotan/active_record_compose/pull/71))
 * doc: Minor document adjustments, etc.
 
 ## [1.2.0] - 2026-01-05
 
 * Avoid issuing multiple saves on the same object.
-  (https://github.com/hamajyotan/active_record_compose/pull/56)
+  ([#56](https://github.com/hamajyotan/active_record_compose/pull/56))
 * The storage of `#models` has been changed from an Array to a Set.
   This prevents duplicate additions of the same object and option combinations.
   Also, `#models#delete` now deletes the model regardless of the options used when it was added.
-  (https://github.com/hamajyotan/active_record_compose/pull/57)
+  ([#57](https://github.com/hamajyotan/active_record_compose/pull/57))
 * Adding an `ActiveRecordCompose::Model` to `#models` now throws an error if there is a circular reference.
-  (https://github.com/hamajyotan/active_record_compose/pull/58)
+  ([#58](https://github.com/hamajyotan/active_record_compose/pull/58))
 
 ## [1.1.1] - 2025-12-04
 
@@ -104,19 +106,19 @@
 
 * Implemented ActiveRecord-like #inspect
   In activerecord's `#inspect`, the string is a list of attributes, and we have reproduced a similar format.
-  (https://github.com/hamajyotan/active_record_compose/pull/45)
+  ([#45](https://github.com/hamajyotan/active_record_compose/pull/45))
 * `.with_connection` `.lease_connection` and `.connection` are deprecated. Use `ActiveRecord::Base.with_connection` etc. instead.
-  (https://github.com/hamajyotan/active_record_compose/pull/46)
+  ([#46](https://github.com/hamajyotan/active_record_compose/pull/46))
 * refactor: Remove `ActiveRecord::Transactions` module dependency
-  (https://github.com/hamajyotan/active_record_compose/pull/44)
+  ([#44](https://github.com/hamajyotan/active_record_compose/pull/44))
 
 ## [1.0.1] - 2025-10-17
 
 * Removed the private interface `composite_primary_key?`
   This was previously an internal ActiveRecord dependency, but was not exposed in the release version.
-  (https://github.com/hamajyotan/active_record_compose/pull/39)
+  ([#39](https://github.com/hamajyotan/active_record_compose/pull/39))
 * Relaxed ActiveRecord dependency upper bound to < 8.2
-  (https://github.com/hamajyotan/active_record_compose/pull/42)
+  ([#42](https://github.com/hamajyotan/active_record_compose/pull/42))
 
 ## [1.0.0] - 2025-09-23
 
@@ -125,19 +127,19 @@
 ## [0.12.0] - 2025-08-21
 
 - Omits default arguments for `#update` and `#update!`. It's to align I/F with ActiveRecord.
-  (https://github.com/hamajyotan/active_record_compose/pull/25)
+  ([#25](https://github.com/hamajyotan/active_record_compose/pull/25))
   - `#update(attributes = {})` to `#update(attributes)`
   - `#update!(attributes = {})` to `#update!(attributes)`
 - Omitted Specify instance variables in the `:to` option of `delegate_attribute`.
-  (https://github.com/hamajyotan/active_record_compose/pull/29)
+  ([#29](https://github.com/hamajyotan/active_record_compose/pull/29))
 - Omitted `#destroy` and `#touch` from `ActiveRecordCompose::Model`.
   These were unintentionally provided by the `ActiveRecord::Transactions` module. The but in fact did not work correctly.
-  (https://github.com/hamajyotan/active_record_compose/pull/27)
+  ([#27](https://github.com/hamajyotan/active_record_compose/pull/27))
 
 ## [0.11.3] - 2025-07-13
 
 - refactor: Aggregation attribute module.
-  (https://github.com/hamajyotan/active_record_compose/pull/24)
+  ([#24](https://github.com/hamajyotan/active_record_compose/pull/24))
 - Warn against specifying instance variables, etc. directly in the `:to` option of `delegate_attribute`.
   - Deprecated:
     ```ruby
@@ -201,7 +203,7 @@
 - A new callback control flag, `persisted_flag_callback_control`, has been defined.
   Currently, the default value is false, which does not change the existing behavior, but it will be deprecated in the future.
   When the flag is set to true, the behavior will be almost the same as the callback sequence in ActiveRecord.
-  (https://github.com/hamajyotan/active_record_compose/issues/11)
+  ([#11](https://github.com/hamajyotan/active_record_compose/issues/11))
 
 ## [0.6.3] - 2025-01-31
 
