@@ -4,10 +4,20 @@ module ActiveRecordCompose
   module Attributes
     # @private
     class Delegation
+      VALID_ATTRIBUTE_NAME = /\A[\p{L}_][\p{L}\p{N}_]*\z/
+      private_constant :VALID_ATTRIBUTE_NAME
+
       # @return [Symbol] The attribute name as symbol
       attr_reader :attribute
 
       def initialize(attribute:, to:, allow_nil: false)
+        unless attribute.is_a?(Symbol) || attribute.is_a?(String)
+          raise ArgumentError, "Expected attribute name to be a Symbol or String, got #{attribute.class}"
+        end
+        unless VALID_ATTRIBUTE_NAME.match?(attribute.to_s)
+          raise ArgumentError, "Invalid attribute name: #{attribute.inspect}"
+        end
+
         @attribute = attribute.to_sym
         @to = to.to_sym
         @allow_nil = !!allow_nil

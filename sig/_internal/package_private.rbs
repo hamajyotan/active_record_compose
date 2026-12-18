@@ -29,7 +29,9 @@ module ActiveRecordCompose
     end
 
     class Delegation
-      def initialize: (attribute: String, to: Symbol, ?allow_nil: bool) -> void
+      VALID_ATTRIBUTE_NAME: Regexp
+
+      def initialize: (attribute: untyped, to: Symbol, ?allow_nil: bool) -> void
       def attribute: () -> Symbol
       def attribute_name: () -> String
       def define_delegated_attribute: ((Module & ActiveModel::AttributeMethods::ClassMethods) klass) -> void
