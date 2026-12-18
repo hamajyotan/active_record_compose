@@ -37,14 +37,13 @@ module ActiveRecordCompose
           return unless all_finished?
         end
 
-        with_transaction_cleanup { yield }
+        cleanup_transactions
+        yield
       end
 
       private
 
-      def with_transaction_cleanup
-        yield
-      ensure
+      def cleanup_transactions
         transactions.reject! { _1.closed? }
         @before_commit_dispatched = false if transactions.empty?
       end
