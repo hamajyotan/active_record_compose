@@ -282,4 +282,74 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
     assert { tracer.count(": before_commit") == 2 }
     assert { tracer.count(": after_commit") == 2 }
   end
+
+  test "before_commit does not fire prematurely in multi-DB savepoint when another DB commits before outer transaction rolls back" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    sec = Sec.new(tracer:, tag: "---- s")
+    model = ComposeModel.new(pri, sec, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      SecondaryRecord.transaction do
+        ApplicationRecord.transaction(requires_new: true) do
+          model.save!
+        end
+      end
+      refute { tracer.include?(": before_commit") }
+      refute { tracer.include?(": after_commit") }
+      raise ActiveRecord::Rollback
+    end
+
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+    assert { model.send(:transaction_coordinator).send(:transactions).empty? }
+  end
+
+  test "before_commit and after_commit fire on the final outer transaction in multi-DB savepoint" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    sec = Sec.new(tracer:, tag: "---- s")
+    model = ComposeModel.new(pri, sec, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      SecondaryRecord.transaction do
+        ApplicationRecord.transaction(requires_new: true) do
+          model.save!
+        end
+      end
+      tracer << "secondary outer committed"
+      refute { tracer.include?(": before_commit") }
+      refute { tracer.include?(": after_commit") }
+    end
+
+    expected = [
+      "---- s: before_commit",
+      "---- s: after_commit",
+      "secondary outer committed",
+      "---- p: before_commit",
+      ": before_commit",
+      "---- p: after_commit",
+      ": after_commit"
+    ]
+    assert { tracer == expected }
+  end
+
+  test "before_commit and after_commit fire once when two sibling savepoints both commit" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      ApplicationRecord.transaction(requires_new: true) do
+        model.save!
+      end
+      ApplicationRecord.transaction(requires_new: true) do
+        model.save!
+      end
+    end
+
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+  end
 end
