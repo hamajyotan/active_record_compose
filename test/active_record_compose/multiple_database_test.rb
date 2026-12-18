@@ -232,6 +232,15 @@ class ActiveRecordCompose::MultipleDatabaseTest < ActiveSupport::TestCase
     assert { ComposeModel.new(empty_child).connection_pools == [ ActiveRecord::Base.connection_pool ] }
   end
 
+  test "raises ConnectionNotEstablished when no connection pool is defined for the current role" do
+    model = ComposeModel.new(new_secondary_model)
+
+    ActiveRecord::Base.connected_to(role: :reading) do
+      assert_raises(ActiveRecord::ConnectionNotEstablished) { model.connection_pools }
+      assert_raises(ActiveRecord::ConnectionNotEstablished) { model.save }
+    end
+  end
+
   private
 
   def new_primary_model = PRIMARY_DB_MODEL.new(name: "foo", email: "foo@example.com")

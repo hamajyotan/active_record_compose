@@ -149,7 +149,6 @@ module ActiveRecordCompose
     def models: -> ComposedCollection
     def save_models: (bang: bool, **untyped options) -> bool
     def default_ar_class: -> singleton(ActiveRecord::Base)
-    def connection_pool: (?ar_class: singleton(ActiveRecord::Base)) -> ActiveRecord::ConnectionAdapters::ConnectionPool
     def with_pool_transaction_isolation_level: [T] (ActiveRecord::ConnectionAdapters::AbstractAdapter) { () -> T } -> T
     def transaction_coordinator: () -> ActiveRecordCompose::TransactionSupport::TransactionCoordinator
     def register_transaction_callbacks: (ActiveRecord::ConnectionAdapters::AbstractAdapter, ActiveRecord::ConnectionAdapters::Transaction, bool, added: bool) -> void
