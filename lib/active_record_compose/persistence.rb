@@ -29,10 +29,10 @@ module ActiveRecordCompose
     #       end
     #     end
     #
-    # Only the `:validate` option takes effect as it is required internally.
-    # However, we do not recommend explicitly specifying `validate: false` to skip validation.
-    # Additionally, the `:context` option is not accepted.
-    # The need for such a value indicates that operations from multiple contexts are being processed.
+    # While `:validate` and `:context` take effect internally,
+    # we do not recommend explicitly specifying `validate: false` to skip validation,
+    # nor passing `:context`.
+    # The need for `:context` indicates that operations from multiple contexts are being processed.
     # If the contexts differ, we recommend separating them into different model definitions.
     #
     # @param options [Hash] parameters.
