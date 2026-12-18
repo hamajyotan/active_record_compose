@@ -28,7 +28,8 @@ module ActiveRecordCompose
     # @return [Boolean] true on success, false on failure.
     def valid?(context = nil)
       context_for_override_validation.with_override(context) do
-        super && !context_for_override_validation.inner_model_invalid?
+        output = super
+        errors.empty? && output && !context_for_override_validation.inner_model_invalid?
       end
     end
 

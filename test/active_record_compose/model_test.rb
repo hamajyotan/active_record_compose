@@ -295,6 +295,70 @@ class ActiveRecordCompose::ModelTest < ActiveSupport::TestCase
     assert { model.valid? }
   end
 
+  test "model is invalid and does not save when errors are added in after_validation" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def self.name = "AfterValidationErrorModel"
+
+      def initialize(account)
+        super()
+        models << account
+      end
+
+      after_validation { errors.add(:base, "invalid in after_validation") }
+    end
+
+    account = Account.new(name: "Alice", email: "alice@example.com")
+    model = klass.new(account)
+
+    refute { model.valid? }
+    assert { model.invalid? }
+    assert { model.errors.to_a == [ "invalid in after_validation" ] }
+    assert_no_changes -> { Account.count } do
+      refute { model.save }
+      assert_raises(ActiveRecord::RecordInvalid) { model.save! }
+    end
+  end
+
+  test "errors added in after_validation of a nested compose model propagate to the parent" do
+    inner_class = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account)
+        super()
+        models << account
+      end
+
+      after_validation { errors.add(:base, "child after_validation error") }
+    end
+
+    outer_class = Class.new(ActiveRecordCompose::Model) do
+      def initialize(inner)
+        super()
+        models << inner
+      end
+    end
+
+    account = Account.new(name: "Alice", email: "alice@example.com")
+    outer = outer_class.new(inner_class.new(account))
+
+    refute { outer.valid? }
+    assert { outer.errors.to_a == [ "child after_validation error" ] }
+    assert_no_changes -> { Account.count } do
+      refute { outer.save }
+    end
+  end
+
+  test "clearing errors in after_validation does not turn an invalid validation result into valid" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      attribute :name, :string
+      validates :name, presence: true
+      after_validation { errors.clear }
+    end
+
+    model = klass.new(name: "")
+
+    refute { model.valid? }
+    assert { model.invalid? }
+  end
+
   private
 
   def valid_attributes
