@@ -26,7 +26,11 @@ module ActiveRecordCompose
     #
     # @param context Validation context.
     # @return [Boolean] true on success, false on failure.
-    def valid?(context = nil) = context_for_override_validation.with_override(context) { super }
+    def valid?(context = nil)
+      context_for_override_validation.with_override(context) do
+        super && !context_for_override_validation.inner_model_invalid?
+      end
+    end
 
     # Alias for {#valid?}.
     #
@@ -103,7 +107,10 @@ module ActiveRecordCompose
       detect_circular_reference
 
       context = override_validation_context
-      models.__wrapped_models.lazy.select { _1.invalid?(context) }.each { errors.merge!(_1) }
+      models.__wrapped_models.lazy.select { _1.invalid?(context) }.each do |model|
+        context_for_override_validation.mark_inner_model_invalid!
+        errors.merge!(model)
+      end
     end
 
     # @private
@@ -127,11 +134,19 @@ module ActiveRecordCompose
       attr_reader :context
 
       def with_override(context)
-        @context, original = context, @context
+        @context, original_context = context, @context
+        @inner_model_invalid, original_invalid = false, @inner_model_invalid
         yield
       ensure
-        @context = original # steep:ignore
+        @context = original_context # steep:ignore
+        @inner_model_invalid = original_invalid # steep:ignore
       end
+
+      def mark_inner_model_invalid!
+        @inner_model_invalid = true
+      end
+
+      def inner_model_invalid? = !!@inner_model_invalid
     end
     private_constant :OverrideValidationContext
   end
