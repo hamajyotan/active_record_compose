@@ -1,5 +1,44 @@
 ## [Unreleased]
 
+* Wrap `#update` and `#update!` in a transaction to cover `assign_attributes` side-effects.
+  ([#111](https://github.com/hamajyotan/active_record_compose/pull/111))
+* Improve transaction callback (`before_commit` / `after_commit` / `after_rollback`) handling across multi-DB, savepoints, outer transactions, and re-entrant saves.
+  ([#123](https://github.com/hamajyotan/active_record_compose/pull/123),
+  [#113](https://github.com/hamajyotan/active_record_compose/pull/113),
+  [#109](https://github.com/hamajyotan/active_record_compose/pull/109),
+  [#115](https://github.com/hamajyotan/active_record_compose/pull/115),
+  [#126](https://github.com/hamajyotan/active_record_compose/pull/126),
+  [#112](https://github.com/hamajyotan/active_record_compose/pull/112),
+  [#116](https://github.com/hamajyotan/active_record_compose/pull/116))
+  - Fixes partial multi-DB rollbacks, outer/savepoint rollbacks, aborted saves before persistence, sibling savepoint rollbacks, premature `before_commit`, and re-entrant `#save` calls.
+* Fix connection pool resolution in `TransactionSupport#connection_pools`.
+  ([#124](https://github.com/hamajyotan/active_record_compose/pull/124),
+  [#117](https://github.com/hamajyotan/active_record_compose/pull/117))
+  - Uses `.connection_pool` directly (fixing `NoMethodError` on Rails 7.1 when no pool is established) and only falls back to the default pool at root.
+* Fix `#valid?` and `#validate` edge cases.
+  ([#128](https://github.com/hamajyotan/active_record_compose/pull/128),
+  [#127](https://github.com/hamajyotan/active_record_compose/pull/127),
+  [#106](https://github.com/hamajyotan/active_record_compose/pull/106),
+  [#121](https://github.com/hamajyotan/active_record_compose/pull/121))
+  - Returns `false` when errors are added in `after_validation` or when an inner model aborts validation without errors, delegates `#validate` to `#valid?`, and supports `#valid?` on frozen models.
+* Preserve delegated attribute inheritance when `define_attribute_methods` or `define_attribute_method` is called on a subclass.
+  ([#114](https://github.com/hamajyotan/active_record_compose/pull/114))
+* Respect `prepend: true` and avoid mutating caller options hash in `TransactionSupport` callback registration.
+  ([#103](https://github.com/hamajyotan/active_record_compose/pull/103),
+  [#118](https://github.com/hamajyotan/active_record_compose/pull/118))
+* Validate arguments in `.delegate_attribute` and `ComposedCollection#push`, and guard uninitialized `#attribute=`.
+  ([#120](https://github.com/hamajyotan/active_record_compose/pull/120),
+  [#125](https://github.com/hamajyotan/active_record_compose/pull/125),
+  [#105](https://github.com/hamajyotan/active_record_compose/pull/105),
+  [#108](https://github.com/hamajyotan/active_record_compose/pull/108))
+* Improve `#inspect` and `#pretty_print` safety against circular references and nested `Module::DelegationError`.
+  ([#110](https://github.com/hamajyotan/active_record_compose/pull/110),
+  [#122](https://github.com/hamajyotan/active_record_compose/pull/122))
+* doc: Clarify YARD documentation for `#save`, `ComposedCollection#push`, and `TransactionSupport#connection_pools`.
+  ([#104](https://github.com/hamajyotan/active_record_compose/pull/104),
+  [#107](https://github.com/hamajyotan/active_record_compose/pull/107),
+  [#119](https://github.com/hamajyotan/active_record_compose/pull/119))
+
 ## [1.4.2] - 2026-12-14
 
 * Deprecate `#dup` and `#clone` on `ActiveRecordCompose::Model`.
