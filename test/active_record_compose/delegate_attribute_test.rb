@@ -313,4 +313,71 @@ class ActiveRecordCompose::DelegateAttributeTest < ActiveSupport::TestCase
 
     assert { model.attributes == { "y" => "plain_y", "x" => "delegated" } }
   end
+
+  test "calling define_attribute_methods or define_attribute_method on a subclass preserves parent delegate_attribute" do
+    parent_class = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data = Inner.new(x: "delegated"))
+        @data = data
+        super()
+      end
+
+      delegate_attribute :x, to: :data
+
+      private attr_reader :data
+    end
+
+    subclass = Class.new(parent_class) do
+      attribute_method_suffix "_custom", parameters: false
+      alias_attribute :aliased_x, :x
+      define_attribute_methods
+
+      private
+
+      def attribute_custom(attr_name) = "custom:#{public_send(attr_name)}"
+    end
+
+    data = Inner.new(x: "initial")
+    model = subclass.new(data)
+
+    assert { model.x == "initial" }
+    assert { model.x? }
+    assert { model.x_custom == "custom:initial" }
+    assert { model.aliased_x == "initial" }
+    assert { model.attributes == { "x" => "initial" } }
+
+    model.x = "updated"
+    assert { model.x == "updated" }
+    assert { data.x == "updated" }
+
+    model.aliased_x = "via_alias"
+    assert { model.x == "via_alias" }
+    assert { data.x == "via_alias" }
+
+    direct_subclass = Class.new(parent_class) do
+      define_attribute_method :x
+    end
+    direct_data = Inner.new(x: "direct")
+    direct_model = direct_subclass.new(direct_data)
+    assert { direct_model.x == "direct" }
+    direct_model.x = "direct_updated"
+    assert { direct_data.x == "direct_updated" }
+
+    super_subclass = Class.new(parent_class) do
+      define_attribute_methods
+
+      def x = super.upcase
+    end
+    assert { super_subclass.new(Inner.new(x: "hello")).x == "HELLO" }
+
+    override_subclass = Class.new(parent_class) do
+      attribute :x, :string, default: "from_child"
+      define_attribute_methods
+    end
+    override_data = Inner.new(x: "from_parent")
+    override_model = override_subclass.new(override_data)
+    assert { override_model.x == "from_child" }
+    override_model.x = "child_updated"
+    assert { override_model.x == "child_updated" }
+    assert { override_data.x == "from_parent" }
+  end
 end
