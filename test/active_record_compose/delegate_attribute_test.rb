@@ -380,4 +380,56 @@ class ActiveRecordCompose::DelegateAttributeTest < ActiveSupport::TestCase
     assert { override_model.x == "child_updated" }
     assert { override_data.x == "from_parent" }
   end
+
+  test "supports unicode attribute names" do
+    unicode_inner_class = Struct.new(:名前)
+
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(unicode_inner)
+        @unicode_inner = unicode_inner
+        super()
+      end
+
+      delegate_attribute :名前, to: :unicode_inner
+
+      private
+
+      attr_reader :unicode_inner
+    end
+
+    model = klass.new(unicode_inner_class.new("太郎"))
+
+    assert { model.名前 == "太郎" }
+    assert { model.名前? }
+  end
+
+  test "raises ArgumentError when attribute name is not a Symbol or String or is invalid" do
+    [ nil, 123, true, [] ].each do |invalid_attr|
+      e = assert_raises(ArgumentError) do
+        Class.new(ActiveRecordCompose::Model) do
+          delegate_attribute invalid_attr, to: :data
+        end
+      end
+      assert { e.message == "Expected attribute name to be a Symbol or String, got #{invalid_attr.class}" }
+    end
+
+    [ "", :"", "foo bar", :"foo bar", "123", "foo?", "foo=" ].each do |invalid_name|
+      e = assert_raises(ArgumentError) do
+        Class.new(ActiveRecordCompose::Model) do
+          delegate_attribute invalid_name, to: :data
+        end
+      end
+      assert { e.message == "Invalid attribute name: #{invalid_name.inspect}" }
+    end
+  end
+
+  test "does not partially define delegated attributes when a later attribute name is invalid" do
+    klass = Class.new(ActiveRecordCompose::Model)
+    assert_raises(ArgumentError) do
+      klass.delegate_attribute :x, :"", to: :data
+    end
+
+    refute { klass.method_defined?(:x) }
+    assert { klass.delegated_attributes.blank? }
+  end
 end
