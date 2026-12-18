@@ -224,6 +224,14 @@ class ActiveRecordCompose::MultipleDatabaseTest < ActiveSupport::TestCase
     refute { Account.exists?(pri_2.id) }
   end
 
+  test "an empty nested compose model does not inject the default connection pool into a secondary-only parent" do
+    empty_child = ComposeModel.new
+    parent = ComposeModel.new(new_secondary_model, empty_child)
+
+    assert { parent.connection_pools == [ SECONDARY_DB_MODEL.connection_pool ] }
+    assert { ComposeModel.new(empty_child).connection_pools == [ ActiveRecord::Base.connection_pool ] }
+  end
+
   private
 
   def new_primary_model = PRIMARY_DB_MODEL.new(name: "foo", email: "foo@example.com")
