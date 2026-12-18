@@ -352,4 +352,73 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
     assert { tracer.count(": before_commit") == 1 }
     assert { tracer.count(": after_commit") == 1 }
   end
+
+  test "after_rollback fires and commit callbacks are suppressed when one DB rolls back and another commits" do
+    [
+      [ ApplicationRecord, SecondaryRecord ],
+      [ SecondaryRecord, ApplicationRecord ]
+    ].each do |outer_db, inner_db|
+      tracer = []
+      pri = Pri.new(tracer:, tag: "---- p")
+      sec = Sec.new(tracer:, tag: "---- s")
+      model = ComposeModel.new(pri, sec, tracer:, tag: "")
+
+      outer_db.transaction do
+        inner_db.transaction do
+          model.save!
+          raise ActiveRecord::Rollback
+        end
+      end
+
+      assert { tracer.count(": before_commit") == 0 }
+      assert { tracer.count(": after_commit") == 0 }
+      assert { tracer.count(": after_rollback") == 1 }
+      assert { model.send(:transaction_coordinator).send(:transactions).empty? }
+      assert { model.send(:transaction_coordinator).send(:groups).empty? }
+    end
+  end
+
+  test "after_rollback fires when save fails mid-persistence with only one DB having an outer transaction" do
+    aborting_sec_class = Class.new(Sec) do
+      before_save { throw :abort }
+    end
+
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    sec = aborting_sec_class.new(tracer:, tag: "---- s")
+    model = ComposeModel.new(pri, sec, tracer:, tag: "")
+
+    result = nil
+    SecondaryRecord.transaction do
+      result = model.save
+    end
+
+    refute { result }
+    refute { Pri.exists?(pri.id) }
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+  end
+
+  test "before_commit and after_commit still fire when an earlier multi-DB save succeeds and a later save partially rolls back" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    sec = Sec.new(tracer:, tag: "---- s")
+    model = ComposeModel.new(pri, sec, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      model.save!
+
+      SecondaryRecord.transaction do
+        model.save!
+        raise ActiveRecord::Rollback
+      end
+    end
+
+    assert { Pri.exists?(pri.id) }
+    assert { Sec.exists?(sec.id) }
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
 end
