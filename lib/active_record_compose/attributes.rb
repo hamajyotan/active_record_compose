@@ -111,6 +111,7 @@ module ActiveRecordCompose
         delegations.each { _1.define_delegated_attribute(self) }
 
         self.delegated_attributes = (delegated_attributes.to_a + delegations).reverse.uniq { _1.attribute }.reverse
+        remove_generated_delegated_accessors(delegations.map(&:attribute))
       end
 
       # Returns a array of attribute name.
@@ -129,6 +130,27 @@ module ActiveRecordCompose
       def define_attribute_methods(*attr_names)
         attr_names = attribute_names if attr_names.empty?
         super(*attr_names)
+        remove_generated_delegated_accessors(attr_names)
+      end
+
+      # @private
+      def define_attribute_method(attr_name, ...)
+        super
+        remove_generated_delegated_accessors([ attr_name ])
+      end
+
+      private
+
+      # @private
+      def remove_generated_delegated_accessors(attr_names)
+        return if delegated_attributes.blank?
+
+        target_names = attr_names.flatten.map(&:to_sym)
+        delegated_attributes.each do |delegation|
+          next unless target_names.include?(delegation.attribute)
+
+          delegation.undefine_delegated_attribute(generated_attribute_methods)
+        end
       end
     end
 
