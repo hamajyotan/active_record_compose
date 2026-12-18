@@ -226,10 +226,13 @@ module ActiveRecordCompose
 
     class OverrideValidationContext
       @context: validation_context
+      @inner_model_invalid: bool?
 
       attr_reader context: validation_context
 
       def with_override: [T] (validation_context) { () -> T } -> T
+      def mark_inner_model_invalid!: () -> void
+      def inner_model_invalid?: () -> bool
     end
   end
 

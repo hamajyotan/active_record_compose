@@ -213,6 +213,88 @@ class ActiveRecordCompose::ModelTest < ActiveSupport::TestCase
     end
   end
 
+  test "model is invalid and does not save when an inner model aborts in before_validation without adding errors" do
+    should_abort = true
+    aborting_account_class = Class.new(Account) do
+      self.table_name = "accounts"
+      before_validation { throw :abort if should_abort }
+    end
+
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def self.name = "AbortingInnerValidationModel"
+
+      def initialize(account)
+        super()
+        models << account
+      end
+    end
+
+    account = aborting_account_class.new(name: "Alice", email: "alice@example.com")
+    model = klass.new(account)
+
+    refute { model.valid? }
+    assert { model.invalid? }
+    assert { model.errors.empty? }
+    assert_no_changes -> { Account.count } do
+      refute { model.save }
+      assert_raises(ActiveRecord::RecordInvalid) { model.save! }
+    end
+
+    should_abort = false
+    assert { model.valid? }
+    assert_difference -> { Account.count } => 1 do
+      assert { model.save! }
+    end
+  end
+
+  test "invalid state from an inner model aborting in before_validation propagates through nested compose models" do
+    aborting_account_class = Class.new(Account) do
+      self.table_name = "accounts"
+      before_validation { throw :abort }
+    end
+
+    inner_class = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account)
+        super()
+        models << account
+      end
+    end
+
+    outer_class = Class.new(ActiveRecordCompose::Model) do
+      def initialize(inner)
+        super()
+        models << inner
+      end
+    end
+
+    account = aborting_account_class.new(name: "Alice", email: "alice@example.com")
+    outer = outer_class.new(inner_class.new(account))
+
+    refute { outer.valid? }
+    assert_no_changes -> { Account.count } do
+      refute { outer.save }
+    end
+  end
+
+  test "inner model aborting in before_validation is ignored when registered with destroy: true" do
+    aborting_account_class = Class.new(Account) do
+      self.table_name = "accounts"
+      before_validation { throw :abort }
+    end
+
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account)
+        super()
+        models.push(account, destroy: true)
+      end
+    end
+
+    account = aborting_account_class.new(name: "Alice", email: "alice@example.com")
+    model = klass.new(account)
+
+    assert { model.valid? }
+  end
+
   private
 
   def valid_attributes
