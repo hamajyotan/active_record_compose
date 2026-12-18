@@ -137,12 +137,12 @@ module ActiveRecordCompose
           if model.is_a?(ActiveRecordCompose::TransactionSupport)
             model.connection_pools(visited)
           elsif model.is_a?(ActiveRecord::Base)
-            connection_pool(ar_class: model.class)
+            model.class.connection_pool
           else
             [] # : Array[ActiveRecord::ConnectionAdapters::ConnectionPool]
           end
         end
-      pools << connection_pool if root && pools.blank?
+      pools << default_ar_class.connection_pool if root && pools.blank?
       pools.uniq
     end
 
@@ -247,18 +247,6 @@ module ActiveRecordCompose
 
     # @private
     def default_ar_class = ActiveRecord::Base
-
-    # @private
-    def connection_pool(ar_class: default_ar_class)
-      connection_specification_name = ar_class.connection_specification_name
-      role = ar_class.current_role # steep:ignore
-      shard = ar_class.current_shard # steep:ignore
-      connection_handler = ar_class.connection_handler # steep:ignore
-      retrieve_options = { role:, shard: }
-      retrieve_options[:strict] = true if ActiveRecord.gem_version.release >= Gem::Version.new("7.2.0")
-
-      connection_handler.retrieve_connection_pool(connection_specification_name, **retrieve_options)
-    end
 
     # @private
     def with_pool_transaction_isolation_level(connection, &block)
