@@ -273,6 +273,29 @@ class ActiveRecordCompose::ModelInspectTest < ActiveSupport::TestCase
     assert { model.inspect == '#<Klass memo: "hello", name: not available>' }
   end
 
+  test "inspect does not swallow Module::DelegationError raised by an attribute value's #inspect" do
+    klass =
+      Class.new(ActiveRecordCompose::Model) do
+        def self.to_s = "Klass"
+
+        attribute :obj
+      end
+
+    bad_obj = Object.new
+    def bad_obj.inspect
+      raise Module::DelegationError, "error inside value#inspect"
+    end
+
+    model = klass.new(obj: bad_obj)
+
+    e = assert_raises(Module::DelegationError) { model.inspect }
+    if Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.2")
+      assert { e.message == "error inside value#inspect" }
+    else
+      assert { e.message.start_with?("error inside value#inspect") }
+    end
+  end
+
   private
 
   def assert_pretty_inspect(object, expected)

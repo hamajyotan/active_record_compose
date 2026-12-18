@@ -190,9 +190,13 @@ module ActiveRecordCompose
 
     # @private
     def format_attribute_for_inspect(name)
-      format_for_inspect(name, public_send(name))
-    rescue Module::DelegationError
-      "not available"
+      value =
+        begin
+          public_send(name)
+        rescue Module::DelegationError
+          return "not available"
+        end
+      format_for_inspect(name, value)
     end
 
     # @private
