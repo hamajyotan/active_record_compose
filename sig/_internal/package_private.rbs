@@ -130,7 +130,6 @@ module ActiveRecordCompose
 
     @transaction_coordinator: ActiveRecordCompose::TransactionSupport::TransactionCoordinator
     @_persistence_attempted: bool?
-    @_current_save_group: ActiveRecordCompose::TransactionSupport::TransactionCoordinator::TransactionGroup?
 
     def self.before_commit: (*untyped) -> untyped
     def self.after_commit: (*untyped) -> untyped
@@ -148,6 +147,7 @@ module ActiveRecordCompose
     private
     def models: -> ComposedCollection
     def save_models: (bang: bool, **untyped options) -> bool
+    def with_transaction_returning_status: (?track_group: bool) { () -> untyped } -> bool
     def default_ar_class: -> singleton(ActiveRecord::Base)
     def with_pool_transaction_isolation_level: [T] (ActiveRecord::ConnectionAdapters::AbstractAdapter) { () -> T } -> T
     def transaction_coordinator: () -> ActiveRecordCompose::TransactionSupport::TransactionCoordinator

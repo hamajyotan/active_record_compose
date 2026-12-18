@@ -421,4 +421,108 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
     assert { tracer.count(": after_commit") == 1 }
     assert { tracer.count(": after_rollback") == 0 }
   end
+
+  test "before_commit and after_commit fire on a re-entrant save inside after_rollback" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    retried = false
+    allow_commit = false
+
+    klass = Class.new(ComposeModel) do
+      after_save { raise ActiveRecord::Rollback unless allow_commit }
+      after_rollback do
+        next if retried
+
+        retried = true
+        allow_commit = true
+        save!
+      end
+    end
+
+    model = klass.new(pri, tracer:, tag: "")
+    refute { model.save }
+
+    assert { Pri.exists?(pri.id) }
+    assert { tracer.count(": after_rollback") == 1 }
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.index(": before_commit") < tracer.index(": after_commit") }
+  end
+
+  test "before_commit and after_commit still fire when a re-entrant savepoint inside after_save rolls back" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    reentered = false
+
+    klass = Class.new(ComposeModel) do
+      after_save do
+        next if reentered
+
+        reentered = true
+        ApplicationRecord.transaction(requires_new: true) do
+          save!
+          raise ActiveRecord::Rollback
+        end
+      end
+    end
+
+    model = klass.new(pri, tracer:, tag: "")
+    assert { model.save! }
+
+    assert { Pri.exists?(pri.id) }
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
+
+  test "before_commit and after_commit still fire when a re-entrant savepoint inside before_save rolls back" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    reentered = false
+
+    klass = Class.new(ComposeModel) do
+      before_save do
+        next if reentered
+
+        reentered = true
+        ApplicationRecord.transaction(requires_new: true) do
+          save!
+          raise ActiveRecord::Rollback
+        end
+      end
+    end
+
+    model = klass.new(pri, tracer:, tag: "")
+    assert { model.save! }
+
+    assert { Pri.exists?(pri.id) }
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
+
+  test "after_rollback fires when update! adds a secondary DB model during assign_attributes and that DB rolls back" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    sec = Sec.new(tracer:, tag: "---- s")
+
+    klass = Class.new(ComposeModel) do
+      define_method(:attach_secondary=) do |flag|
+        models << sec if flag
+      end
+    end
+
+    model = klass.new(pri, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      SecondaryRecord.transaction do
+        model.update!(attach_secondary: true)
+        raise ActiveRecord::Rollback
+      end
+    end
+
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+  end
 end
