@@ -97,12 +97,12 @@ module ActiveRecordCompose
 
       # @private
       def committed!(should_run_callbacks: true)
-        transaction_coordinator.on_after_transaction { _run_commit_callbacks if should_run_callbacks }
+        run_after_transaction_callbacks(nil, rolled_back: false, should_run_callbacks:)
       end
 
       # @private
       def rolledback!(force_restore_state: false, should_run_callbacks: true)
-        transaction_coordinator.on_after_transaction { _run_rollback_callbacks if should_run_callbacks }
+        run_after_transaction_callbacks(nil, rolled_back: true, should_run_callbacks:)
       end
     end
 
@@ -159,6 +159,9 @@ module ActiveRecordCompose
       outermost = @_persistence_attempted.nil?
       previous_persistence_attempted = @_persistence_attempted
       @_persistence_attempted = false
+      previous_save_group = @_current_save_group
+      save_group = outermost ? transaction_coordinator.start_group : @_current_save_group
+      @_current_save_group = save_group
 
       procs = connection_pools.inject(block) do |inner_proc, pool|
         -> do
@@ -179,6 +182,7 @@ module ActiveRecordCompose
                   result
                 ensure
                   if succeeded || @_persistence_attempted
+                    transaction_coordinator.record_group_transaction(save_group, tran) if save_group
                     register_transaction_callbacks(connection, tran, ensure_finalize, added:)
                   elsif added
                     transaction_coordinator.delete_transaction(tran)
@@ -192,6 +196,7 @@ module ActiveRecordCompose
       procs.call || false
     ensure
       @_persistence_attempted = outermost ? nil : (previous_persistence_attempted || @_persistence_attempted) # steep:ignore
+      @_current_save_group = outermost ? nil : previous_save_group # steep:ignore
     end
 
     # @private
@@ -201,11 +206,24 @@ module ActiveRecordCompose
       current_transaction = connection.current_transaction
       if current_transaction.respond_to?(:before_commit)
         current_transaction.before_commit { before_committed! }
-        current_transaction.after_commit { transaction_coordinator.on_after_transaction(tran) { _run_commit_callbacks } }
-        current_transaction.after_rollback { transaction_coordinator.on_after_transaction(tran) { _run_rollback_callbacks } }
+        current_transaction.after_commit { run_after_transaction_callbacks(tran, rolled_back: false) }
+        current_transaction.after_rollback { run_after_transaction_callbacks(tran, rolled_back: true) }
       else
         record = build_legacy_transaction_callback_record(tran)
         connection.add_transaction_record(record, ensure_finalize || has_transactional_callbacks?)
+      end
+    end
+
+    # @private
+    def run_after_transaction_callbacks(tran, rolled_back:, should_run_callbacks: true)
+      transaction_coordinator.on_after_transaction(tran, rolled_back:) do |outcome|
+        next unless should_run_callbacks
+
+        if outcome == :commit
+          _run_commit_callbacks
+        else
+          _run_rollback_callbacks
+        end
       end
     end
 
@@ -215,10 +233,10 @@ module ActiveRecordCompose
       tran.build_callback_record(
         before_commit: -> { before_committed! },
         after_commit: ->(should_run_callbacks) {
-          transaction_coordinator.on_after_transaction(tran) { _run_commit_callbacks if should_run_callbacks }
+          run_after_transaction_callbacks(tran, rolled_back: false, should_run_callbacks:)
         },
         after_rollback: ->(should_run_callbacks) {
-          transaction_coordinator.on_after_transaction(tran) { _run_rollback_callbacks if should_run_callbacks }
+          run_after_transaction_callbacks(tran, rolled_back: true, should_run_callbacks:)
         }
       )
     end

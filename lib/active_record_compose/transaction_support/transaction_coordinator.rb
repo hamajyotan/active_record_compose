@@ -1,9 +1,40 @@
 # frozen_string_literal: true
 
+require "set"
+
 module ActiveRecordCompose
   module TransactionSupport
     # @private
     class TransactionCoordinator
+      # @private
+      class TransactionGroup
+        def initialize
+          @transactions = Set.new
+          @rolled_back = false
+        end
+
+        def add(active_transaction)
+          @transactions.add(active_transaction)
+        end
+
+        def include?(active_transaction)
+          @transactions.include?(active_transaction)
+        end
+
+        def mark_rolled_back
+          @rolled_back = true
+        end
+
+        def rolled_back? = @rolled_back
+      end
+
+      def start_group = TransactionGroup.new
+
+      def record_group_transaction(group, active_transaction)
+        group.add(active_transaction)
+        groups.add(group)
+      end
+
       def add_transaction(active_transaction, connection_id)
         return false if transactions.key?(active_transaction)
 
@@ -22,6 +53,7 @@ module ActiveRecordCompose
       def on_before_comitted
         return if @before_commit_dispatched
         return unless final_transaction?
+        return unless any_committable_group?
 
         @before_commit_dispatched = true
         yield
@@ -30,25 +62,48 @@ module ActiveRecordCompose
       # It processes after_commit/after_rollback only immediately
       # after all transactions are closed.
       #
-      def on_after_transaction(active_transaction = nil)
+      def on_after_transaction(active_transaction = nil, rolled_back: false)
         if active_transaction
           return unless transactions.key?(active_transaction)
 
+          mark_groups_rolled_back(active_transaction) if rolled_back
           transactions.delete(active_transaction)
           return unless transactions.empty?
         else
           return unless all_finished?
         end
 
+        outcome = determine_outcome(rolled_back)
         cleanup_transactions
-        yield
+        yield(outcome)
       end
 
       private
 
+      def mark_groups_rolled_back(active_transaction)
+        groups.select { _1.include?(active_transaction) }.each { _1.mark_rolled_back }
+      end
+
+      def any_committable_group?
+        groups.empty? || groups.any? { !_1.rolled_back? }
+      end
+
+      def determine_outcome(rolled_back)
+        if groups.empty?
+          rolled_back ? :rollback : :commit
+        elsif groups.any? { !_1.rolled_back? }
+          :commit
+        else
+          :rollback
+        end
+      end
+
       def cleanup_transactions
         transactions.reject! { |tran, _| tran.closed? }
-        @before_commit_dispatched = false if transactions.empty?
+        if transactions.empty?
+          @before_commit_dispatched = false
+          groups.clear
+        end
       end
 
       def final_transaction? = transactions.any? && transactions.values.uniq.size <= 1
@@ -56,6 +111,8 @@ module ActiveRecordCompose
       def all_finished? = transactions.any? && transactions.keys.all? { _1.closed? }
 
       def transactions = @transactions ||= {}
+
+      def groups = @groups ||= Set.new
     end
   end
 end

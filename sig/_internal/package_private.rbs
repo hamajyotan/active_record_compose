@@ -130,6 +130,7 @@ module ActiveRecordCompose
 
     @transaction_coordinator: ActiveRecordCompose::TransactionSupport::TransactionCoordinator
     @_persistence_attempted: bool?
+    @_current_save_group: ActiveRecordCompose::TransactionSupport::TransactionCoordinator::TransactionGroup?
 
     def self.before_commit: (*untyped) -> untyped
     def self.after_commit: (*untyped) -> untyped
@@ -152,21 +153,40 @@ module ActiveRecordCompose
     def with_pool_transaction_isolation_level: [T] (ActiveRecord::ConnectionAdapters::AbstractAdapter) { () -> T } -> T
     def transaction_coordinator: () -> ActiveRecordCompose::TransactionSupport::TransactionCoordinator
     def register_transaction_callbacks: (ActiveRecord::ConnectionAdapters::AbstractAdapter, ActiveRecord::ConnectionAdapters::Transaction, bool, added: bool) -> void
+    def run_after_transaction_callbacks: (ActiveRecord::ConnectionAdapters::Transaction?, rolled_back: bool, ?should_run_callbacks: bool) -> void
     def build_legacy_transaction_callback_record: (ActiveRecord::ConnectionAdapters::Transaction) -> untyped
 
     class TransactionCoordinator
+      class TransactionGroup
+        @transactions: Set[ActiveRecord::ConnectionAdapters::Transaction]
+        @rolled_back: bool
+
+        def initialize: () -> void
+        def add: (ActiveRecord::ConnectionAdapters::Transaction) -> Set[ActiveRecord::ConnectionAdapters::Transaction]
+        def include?: (ActiveRecord::ConnectionAdapters::Transaction) -> bool
+        def mark_rolled_back: () -> bool
+        def rolled_back?: () -> bool
+      end
+
       @transactions: Hash[ActiveRecord::ConnectionAdapters::Transaction, Integer]
+      @groups: Set[TransactionGroup]
       @before_commit_dispatched: bool
 
+      def start_group: () -> TransactionGroup
+      def record_group_transaction: (TransactionGroup, ActiveRecord::ConnectionAdapters::Transaction) -> Set[TransactionGroup]
       def add_transaction: (ActiveRecord::ConnectionAdapters::Transaction, Integer) -> bool
       def delete_transaction: (ActiveRecord::ConnectionAdapters::Transaction) -> void
-      def on_after_transaction: (?ActiveRecord::ConnectionAdapters::Transaction?) { () -> void } -> void
+      def on_after_transaction: (?ActiveRecord::ConnectionAdapters::Transaction?, ?rolled_back: bool) { (:commit | :rollback) -> void } -> void
       def on_before_comitted: () { () -> void } -> void
 
       private
+      def mark_groups_rolled_back: (ActiveRecord::ConnectionAdapters::Transaction) -> void
+      def any_committable_group?: () -> bool
+      def determine_outcome: (bool rolled_back) -> (:commit | :rollback)
       def final_transaction?: -> bool
       def all_finished?: -> bool
       def transactions: () -> Hash[ActiveRecord::ConnectionAdapters::Transaction, Integer]
+      def groups: () -> Set[TransactionGroup]
       def cleanup_transactions: () -> void
     end
   end
