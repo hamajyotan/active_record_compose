@@ -432,4 +432,22 @@ class ActiveRecordCompose::DelegateAttributeTest < ActiveSupport::TestCase
     refute { klass.method_defined?(:x) }
     assert { klass.delegated_attributes.blank? }
   end
+
+  test "raises ArgumentError when :to option is not a Symbol or String" do
+    [ nil, 123, true, false, [], {} ].each do |invalid_to|
+      e = assert_raises(ArgumentError) do
+        Class.new(ActiveRecordCompose::Model) do
+          delegate_attribute :x, to: invalid_to
+        end
+      end
+      assert { e.message == "Expected :to option to be a Symbol or String, got #{invalid_to.class}" }
+    end
+
+    e = assert_raises(ArgumentError) do
+      Class.new(ActiveRecordCompose::Model) do
+        delegate_attribute to: nil
+      end
+    end
+    assert { e.message == "Expected :to option to be a Symbol or String, got NilClass" }
+  end
 end
