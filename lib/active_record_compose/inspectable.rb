@@ -193,7 +193,7 @@ module ActiveRecordCompose
       value =
         begin
           public_send(name)
-        rescue Module::DelegationError
+        rescue Module::DelegationError, ActiveModel::MissingAttributeError
           return "not available"
         end
       format_for_inspect(name, value)

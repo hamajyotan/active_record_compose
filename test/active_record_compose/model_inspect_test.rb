@@ -296,6 +296,58 @@ class ActiveRecordCompose::ModelInspectTest < ActiveSupport::TestCase
     end
   end
 
+  test "displays `not available` for delegated attributes unloaded via select" do
+    klass =
+      Class.new(ActiveRecordCompose::Model) do
+        def self.to_s = "Klass"
+
+        def initialize(account)
+          @account = account
+          super()
+          models << account
+        end
+
+        delegate_attribute :name, :email, to: :account
+
+        private attr_reader :account
+      end
+
+    created = Account.create!(name: "alice", email: "alice@example.com")
+    partial = Account.select(:id, :email).find(created.id)
+    model = klass.new(partial)
+
+    assert { model.inspect == '#<Klass name: not available, email: "alice@example.com">' }
+
+    assert_pretty_inspect(model, <<~PRETTY_INSPECT)
+      #{Kernel.instance_method(:to_s).bind_call(model).chop}
+       name: not available,
+       email: "alice@example.com">
+    PRETTY_INSPECT
+  end
+
+  test "inspect does not swallow ActiveModel::MissingAttributeError raised by an attribute value's #inspect" do
+    klass =
+      Class.new(ActiveRecordCompose::Model) do
+        def self.to_s = "Klass"
+
+        attribute :obj
+      end
+
+    bad_obj = Object.new
+    def bad_obj.inspect
+      raise ActiveModel::MissingAttributeError, "error inside value#inspect"
+    end
+
+    model = klass.new(obj: bad_obj)
+
+    e = assert_raises(ActiveModel::MissingAttributeError) { model.inspect }
+    if Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.2")
+      assert { e.message == "error inside value#inspect" }
+    else
+      assert { e.message.start_with?("error inside value#inspect") }
+    end
+  end
+
   private
 
   def assert_pretty_inspect(object, expected)
