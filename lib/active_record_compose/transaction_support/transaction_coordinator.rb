@@ -30,6 +30,23 @@ module ActiveRecordCompose
 
       def start_group = TransactionGroup.new
 
+      def with_persistence_tracking
+        outermost = @persistence_attempted.nil?
+        previous = @persistence_attempted
+        @persistence_attempted = false
+        begin
+          yield
+        ensure
+          @persistence_attempted = outermost ? nil : (previous || @persistence_attempted)
+        end
+      end
+
+      def mark_persistence_attempted!
+        @persistence_attempted = true
+      end
+
+      def persistence_attempted? = !!@persistence_attempted
+
       def record_group_transaction(group, active_transaction)
         group.add(active_transaction)
         groups.add(group)
