@@ -107,6 +107,12 @@ module ActiveRecordCompose
     end
 
     # @private
+    def freeze
+      transaction_coordinator
+      super
+    end
+
+    # @private
     # A duplicated model must not share the transaction coordinator with the original.
     def initialize_dup(other)
       @transaction_coordinator = nil # steep:ignore
@@ -150,50 +156,47 @@ module ActiveRecordCompose
 
     # @private
     def save_models(bang:, **options)
-      @_persistence_attempted = true
+      transaction_coordinator.mark_persistence_attempted!
       super # steep:ignore
     end
 
     # @private
     def with_transaction_returning_status(track_group: true, &block)
-      outermost = @_persistence_attempted.nil?
-      previous_persistence_attempted = @_persistence_attempted
-      @_persistence_attempted = false
-      save_group = track_group ? transaction_coordinator.start_group : nil
+      transaction_coordinator.with_persistence_tracking do
+        save_group = track_group ? transaction_coordinator.start_group : nil
 
-      procs = connection_pools.inject(block) do |inner_proc, pool|
-        -> do
-          pool.with_connection do |connection|
-            with_pool_transaction_isolation_level(connection) do
-              ensure_finalize = !connection.transaction_open?
+        procs = connection_pools.inject(block) do |inner_proc, pool|
+          -> do
+            pool.with_connection do |connection|
+              with_pool_transaction_isolation_level(connection) do
+                ensure_finalize = !connection.transaction_open?
 
-              connection.transaction do |tran|
-                tran ||= ActiveTransaction.new(connection.current_transaction) # steep:ignore
-                added = transaction_coordinator.add_transaction(tran, connection.object_id)
-                succeeded = false
+                connection.transaction do |tran|
+                  tran ||= ActiveTransaction.new(connection.current_transaction) # steep:ignore
+                  added = transaction_coordinator.add_transaction(tran, connection.object_id)
+                  succeeded = false
 
-                begin
-                  result = inner_proc.call
-                  raise ActiveRecord::Rollback unless result
+                  begin
+                    result = inner_proc.call
+                    raise ActiveRecord::Rollback unless result
 
-                  succeeded = true
-                  result
-                ensure
-                  if succeeded || @_persistence_attempted
-                    transaction_coordinator.record_group_transaction(save_group, tran) if save_group
-                    register_transaction_callbacks(connection, tran, ensure_finalize, added:)
-                  elsif added
-                    transaction_coordinator.delete_transaction(tran)
+                    succeeded = true
+                    result
+                  ensure
+                    if succeeded || transaction_coordinator.persistence_attempted?
+                      transaction_coordinator.record_group_transaction(save_group, tran) if save_group
+                      register_transaction_callbacks(connection, tran, ensure_finalize, added:)
+                    elsif added
+                      transaction_coordinator.delete_transaction(tran)
+                    end
                   end
                 end
               end
             end
           end
         end
+        procs.call || false
       end
-      procs.call || false
-    ensure
-      @_persistence_attempted = outermost ? nil : (previous_persistence_attempted || @_persistence_attempted) # steep:ignore
     end
 
     # @private

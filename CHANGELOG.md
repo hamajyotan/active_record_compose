@@ -21,6 +21,8 @@
   [#106](https://github.com/hamajyotan/active_record_compose/pull/106),
   [#121](https://github.com/hamajyotan/active_record_compose/pull/121))
   - Returns `false` when errors are added in `after_validation` or when an inner model aborts validation without errors, delegates `#validate` to `#valid?`, and supports `#valid?` on frozen models.
+* Allow freezing models before `#save` or inside validation, save, and transaction callbacks without raising `FrozenError`.
+  ([#130](https://github.com/hamajyotan/active_record_compose/pull/130))
 * Preserve delegated attribute inheritance when `define_attribute_methods` or `define_attribute_method` is called on a subclass.
   ([#114](https://github.com/hamajyotan/active_record_compose/pull/114))
 * Respect `prepend: true` and avoid mutating caller options hash in `TransactionSupport` callback registration.

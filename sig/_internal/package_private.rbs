@@ -129,12 +129,12 @@ module ActiveRecordCompose
     extend ActiveSupport::Callbacks::ClassMethods
 
     @transaction_coordinator: ActiveRecordCompose::TransactionSupport::TransactionCoordinator
-    @_persistence_attempted: bool?
 
     def self.before_commit: (*untyped) -> untyped
     def self.after_commit: (*untyped) -> untyped
     def self.after_rollback: (*untyped) -> untyped
 
+    def freeze: () -> self
     def save: (**untyped options) -> bool
     def save!: (**untyped options) -> untyped
     def update: (Hash[attribute_name, untyped]) -> bool
@@ -170,8 +170,12 @@ module ActiveRecordCompose
       @transactions: Hash[ActiveRecord::ConnectionAdapters::Transaction, Integer]
       @groups: Set[TransactionGroup]
       @before_commit_dispatched: bool
+      @persistence_attempted: bool?
 
       def start_group: () -> TransactionGroup
+      def with_persistence_tracking: [T] () { () -> T } -> T
+      def mark_persistence_attempted!: () -> void
+      def persistence_attempted?: () -> bool
       def record_group_transaction: (TransactionGroup, ActiveRecord::ConnectionAdapters::Transaction) -> Set[TransactionGroup]
       def add_transaction: (ActiveRecord::ConnectionAdapters::Transaction, Integer) -> bool
       def delete_transaction: (ActiveRecord::ConnectionAdapters::Transaction) -> void

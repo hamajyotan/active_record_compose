@@ -313,4 +313,169 @@ class ActiveRecordCompose::ModelCallbackOrderTest < ActiveSupport::TestCase
   ensure
     ActiveRecord.run_after_transaction_callbacks_in_order_defined = original
   end
+
+  test "freezing the model in save or commit callbacks succeeds" do
+    %i[before_save before_create after_create after_save before_commit after_commit].each do |callback|
+      events = []
+      klass = Class.new(ActiveRecordCompose::Model) do
+        def initialize(account)
+          @account = account
+          super()
+          models << account
+        end
+
+        send(callback) { freeze }
+        after_commit { events << :commit }
+
+        private
+
+        attr_reader :account
+      end
+
+      account = Account.new(name: "alice", email: "freeze_#{callback}@example.com")
+      model = klass.new(account)
+      assert { model.save! }
+      assert { model.frozen? }
+      assert { account.persisted? }
+      assert { events == [ :commit ] }
+    end
+
+    %i[before_update after_update].each do |callback|
+      update_events = []
+      update_klass = Class.new(ActiveRecordCompose::Model) do
+        def initialize(account)
+          @account = account
+          super()
+          models << account
+        end
+
+        delegate_attribute :name, to: :account
+        def persisted? = account.persisted?
+
+        send(callback) { freeze }
+        after_commit { update_events << :commit }
+
+        private
+
+        attr_reader :account
+      end
+
+      account = Account.create!(name: "alice", email: "freeze_#{callback}@example.com")
+      model = update_klass.new(account)
+      assert { model.update!(name: "bob") }
+      assert { model.frozen? }
+      assert { account.reload.name == "bob" }
+      assert { update_events == [ :commit ] }
+    end
+  end
+
+  if ActiveModel.version >= Gem::Version.new("8.0")
+    test "freezing the model before save or in before_validation succeeds" do
+      validation_events = []
+      validation_klass = Class.new(ActiveRecordCompose::Model) do
+        def initialize(account)
+          @account = account
+          super()
+          models << account
+        end
+
+        before_validation { freeze }
+        after_commit { validation_events << :commit }
+
+        private
+
+        attr_reader :account
+      end
+
+      account1 = Account.new(name: "alice", email: "freeze_before_validation@example.com")
+      model1 = validation_klass.new(account1)
+      assert { model1.save! }
+      assert { model1.frozen? }
+      assert { account1.persisted? }
+      assert { validation_events == [ :commit ] }
+
+      prefrozen_events = []
+      prefrozen_klass = Class.new(ActiveRecordCompose::Model) do
+        def initialize(account)
+          @account = account
+          super()
+          models << account
+        end
+
+        after_commit { prefrozen_events << :commit }
+
+        private
+
+        attr_reader :account
+      end
+
+      account2 = Account.new(name: "alice", email: "freeze_before_save_call@example.com")
+      model2 = prefrozen_klass.new(account2)
+      model2.freeze
+      model2.freeze
+      assert { model2.save! }
+      assert { model2.frozen? }
+      assert { account2.persisted? }
+      assert { prefrozen_events == [ :commit ] }
+    end
+  end
+
+  test "freezing the model before rollback or in after_rollback succeeds and fires after_rollback" do
+    # 1. freeze in after_rollback
+    events = []
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account)
+        @account = account
+        super()
+        models << account
+      end
+
+      after_save { raise ActiveRecord::Rollback }
+      after_rollback do
+        events << :rollback
+        freeze
+      end
+
+      private
+
+      attr_reader :account
+    end
+
+    account = Account.new(name: "alice", email: "freeze_after_rollback@example.com")
+    model = klass.new(account)
+    refute { model.save }
+    assert { model.frozen? }
+    refute { account.persisted? }
+    assert { events == [ :rollback ] }
+
+    # 2. freeze in after_save followed by rollback inside update (nested with_transaction_returning_status)
+    update_rollback_events = []
+    update_rollback_klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account)
+        @account = account
+        super()
+        models << account
+      end
+
+      delegate_attribute :name, to: :account
+      def persisted? = account.persisted?
+
+      after_save do
+        freeze
+        raise ActiveRecord::Rollback
+      end
+      after_rollback { update_rollback_events << :rollback }
+
+      private
+
+      attr_reader :account
+    end
+
+    account2 = Account.create!(name: "alice", email: "freeze_update_rollback@example.com")
+    model2 = update_rollback_klass.new(account2)
+    refute { model2.update(name: "bob") }
+    assert { model2.frozen? }
+    assert { account2.reload.name == "alice" }
+    assert { update_rollback_events == [ :rollback ] }
+  end
 end
