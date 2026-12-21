@@ -33,7 +33,8 @@
   [#108](https://github.com/hamajyotan/active_record_compose/pull/108))
 * Improve `#inspect` and `#pretty_print` safety against circular references and nested `Module::DelegationError`.
   ([#110](https://github.com/hamajyotan/active_record_compose/pull/110),
-  [#122](https://github.com/hamajyotan/active_record_compose/pull/122))
+  [#122](https://github.com/hamajyotan/active_record_compose/pull/122),
+  [#129](https://github.com/hamajyotan/active_record_compose/pull/129))
 * doc: Clarify YARD documentation for `#save`, `ComposedCollection#push`, and `TransactionSupport#connection_pools`.
   ([#104](https://github.com/hamajyotan/active_record_compose/pull/104),
   [#107](https://github.com/hamajyotan/active_record_compose/pull/107),
