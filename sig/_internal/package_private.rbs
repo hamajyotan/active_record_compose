@@ -170,6 +170,7 @@ module ActiveRecordCompose
 
       @transactions: Hash[ActiveRecord::ConnectionAdapters::Transaction, Integer]
       @groups: Set[TransactionGroup]
+      @enclosing_transactions: Array[ActiveRecord::ConnectionAdapters::Transaction]
       @before_commit_dispatched: bool
       @persistence_attempted: bool?
 
@@ -177,6 +178,7 @@ module ActiveRecordCompose
       def with_persistence_tracking: [T] () { () -> T } -> T
       def mark_persistence_attempted!: () -> void
       def persistence_attempted?: () -> bool
+      def with_enclosing_transaction: [T] (ActiveRecord::ConnectionAdapters::Transaction) { () -> T } -> T
       def record_group_transaction: (TransactionGroup, ActiveRecord::ConnectionAdapters::Transaction) -> Set[TransactionGroup]
       def add_transaction: (ActiveRecord::ConnectionAdapters::Transaction, Integer) -> bool
       def delete_transaction: (ActiveRecord::ConnectionAdapters::Transaction) -> void
@@ -191,6 +193,7 @@ module ActiveRecordCompose
       def all_finished?: -> bool
       def transactions: () -> Hash[ActiveRecord::ConnectionAdapters::Transaction, Integer]
       def groups: () -> Set[TransactionGroup]
+      def enclosing_transactions: () -> Array[ActiveRecord::ConnectionAdapters::Transaction]
       def cleanup_transactions: () -> void
     end
   end
