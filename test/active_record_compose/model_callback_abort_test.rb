@@ -201,4 +201,103 @@ class ActiveRecordCompose::ModelCallbackAbortTest < ActiveSupport::TestCase
     assert { parent.after_rollback_called }
     assert { child.after_rollback_called }
   end
+
+  test "when before_save or after_save raises ActiveRecord::Rollback, save! and update! raise RecordNotSaved" do
+    %i[before_save after_save].each do |hook|
+      klass = Class.new(ActiveRecordCompose::Model) do
+        def initialize(account = Account.new)
+          @account = account
+          super()
+          models << account
+        end
+
+        attribute :after_rollback_called, :boolean, default: false
+        delegate_attribute :name, :email, to: :account
+
+        send(hook) { raise ActiveRecord::Rollback }
+        after_rollback { self.after_rollback_called = true }
+
+        private attr_reader :account
+      end
+
+      save_account = Account.new(name: "foo", email: "#{hook}_save_bang@example.com")
+      save_model = klass.new(save_account)
+      assert_no_changes -> { Account.count } do
+        error = assert_raises(ActiveRecord::RecordNotSaved) { save_model.save! }
+        assert { error.record.equal?(save_model) }
+      end
+      assert { save_model.after_rollback_called == (hook == :after_save) }
+
+      update_model = klass.new
+      assert_no_changes -> { Account.count } do
+        error = assert_raises(ActiveRecord::RecordNotSaved) do
+          update_model.update!(name: "foo", email: "#{hook}_update_bang@example.com")
+        end
+        assert { error.record.equal?(update_model) }
+      end
+      assert { update_model.after_rollback_called == (hook == :after_save) }
+    end
+  end
+
+  test "when before_commit raises ActiveRecord::Rollback, save! and update! raise RecordNotSaved and fire after_rollback" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account = Account.new)
+        @account = account
+        super()
+        models << account
+      end
+
+      attribute :after_commit_called, :boolean, default: false
+      attribute :after_rollback_called, :boolean, default: false
+      delegate_attribute :name, :email, to: :account
+
+      before_commit { raise ActiveRecord::Rollback }
+      after_commit { self.after_commit_called = true }
+      after_rollback { self.after_rollback_called = true }
+
+      private attr_reader :account
+    end
+
+    save_model = klass.new(Account.new(name: "foo", email: "bc_save_bang@example.com"))
+    assert_no_changes -> { Account.count } do
+      error = assert_raises(ActiveRecord::RecordNotSaved) { save_model.save! }
+      assert { error.record.equal?(save_model) }
+    end
+    refute { save_model.after_commit_called }
+    assert { save_model.after_rollback_called }
+
+    update_model = klass.new
+    assert_no_changes -> { Account.count } do
+      error = assert_raises(ActiveRecord::RecordNotSaved) do
+        update_model.update!(name: "foo", email: "bc_update_bang@example.com")
+      end
+      assert { error.record.equal?(update_model) }
+    end
+    refute { update_model.after_commit_called }
+    assert { update_model.after_rollback_called }
+  end
+
+  test "when after_save raises ActiveRecord::Rollback inside an outer transaction, save! rolls back the outer transaction" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(account = Account.new)
+        super()
+        models << account
+      end
+
+      attribute :after_rollback_called, :boolean, default: false
+
+      after_save { raise ActiveRecord::Rollback }
+      after_rollback { self.after_rollback_called = true }
+    end
+
+    model = klass.new(Account.new(name: "foo", email: "outer_rb_save_bang@example.com"))
+    assert_no_changes -> { Account.count } do
+      assert_raises(ActiveRecord::RecordNotSaved) do
+        Account.transaction do
+          model.save!
+        end
+      end
+    end
+    assert { model.after_rollback_called }
+  end
 end
