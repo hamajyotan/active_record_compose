@@ -12,7 +12,8 @@
   [#115](https://github.com/hamajyotan/active_record_compose/pull/115),
   [#126](https://github.com/hamajyotan/active_record_compose/pull/126),
   [#112](https://github.com/hamajyotan/active_record_compose/pull/112),
-  [#116](https://github.com/hamajyotan/active_record_compose/pull/116))
+  [#116](https://github.com/hamajyotan/active_record_compose/pull/116),
+  [#132](https://github.com/hamajyotan/active_record_compose/pull/132))
   - Fixes partial multi-DB rollbacks, outer/savepoint rollbacks, aborted saves before persistence, sibling savepoint rollbacks, premature `before_commit`, and re-entrant `#save` calls.
 * Fix connection pool resolution in `TransactionSupport#connection_pools`.
   ([#124](https://github.com/hamajyotan/active_record_compose/pull/124),

@@ -177,7 +177,12 @@ module ActiveRecordCompose
                   succeeded = false
 
                   begin
-                    result = inner_proc.call
+                    result =
+                      if save_group
+                        inner_proc.call
+                      else
+                        transaction_coordinator.with_enclosing_transaction(tran) { inner_proc.call }
+                      end
                     raise ActiveRecord::Rollback unless result
 
                     succeeded = true

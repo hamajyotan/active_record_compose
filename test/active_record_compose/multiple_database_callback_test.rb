@@ -525,4 +525,73 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
     assert { tracer.count(": after_commit") == 0 }
     assert { tracer.count(": after_rollback") == 1 }
   end
+
+  test "after_rollback fires when update! switches from empty models to a secondary DB model and the outer primary transaction rolls back" do
+    tracer = []
+    sec = Sec.new(tracer:, tag: "---- s")
+
+    klass = Class.new(ComposeModel) do
+      define_method(:attach_secondary=) do |flag|
+        models << sec if flag
+      end
+    end
+
+    model = klass.new(tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      model.update!(attach_secondary: true)
+      raise ActiveRecord::Rollback
+    end
+
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+  end
+
+  test "after_rollback fires when update! switches from empty models to a secondary DB model and before_commit raises" do
+    tracer = []
+    sec = Sec.new(tracer:, tag: "---- s")
+
+    klass = Class.new(ComposeModel) do
+      define_method(:attach_secondary=) do |flag|
+        models << sec if flag
+      end
+
+      before_commit { raise "boom" }
+    end
+
+    model = klass.new(tracer:, tag: "")
+
+    error = assert_raises(RuntimeError) { model.update!(attach_secondary: true) }
+    assert { error.message == "boom" }
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+  end
+
+  test "after_rollback fires when update! replaces a primary DB model with a secondary DB model and the outer primary transaction rolls back" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    sec = Sec.new(tracer:, tag: "---- s")
+
+    klass = Class.new(ComposeModel) do
+      define_method(:switch_to_secondary=) do |flag|
+        if flag
+          models.clear
+          models << sec
+        end
+      end
+    end
+
+    model = klass.new(pri, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      model.update!(switch_to_secondary: true)
+      raise ActiveRecord::Rollback
+    end
+
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+  end
 end

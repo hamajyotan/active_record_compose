@@ -47,8 +47,16 @@ module ActiveRecordCompose
 
       def persistence_attempted? = !!@persistence_attempted
 
+      def with_enclosing_transaction(active_transaction)
+        enclosing_transactions.push(active_transaction)
+        yield
+      ensure
+        enclosing_transactions.pop
+      end
+
       def record_group_transaction(group, active_transaction)
         group.add(active_transaction)
+        enclosing_transactions.each { group.add(_1) }
         groups.add(group)
       end
 
@@ -130,6 +138,8 @@ module ActiveRecordCompose
       def transactions = @transactions ||= {}
 
       def groups = @groups ||= Set.new
+
+      def enclosing_transactions = @enclosing_transactions ||= []
     end
   end
 end
