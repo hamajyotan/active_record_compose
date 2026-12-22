@@ -2,6 +2,9 @@
 
 * Wrap `#update` and `#update!` in a transaction to cover `assign_attributes` side-effects.
   ([#111](https://github.com/hamajyotan/active_record_compose/pull/111))
+* Raise `ActiveRecord::RecordNotSaved` from `#save!` and `#update!` when a callback raises `ActiveRecord::Rollback`.
+  ([#131](https://github.com/hamajyotan/active_record_compose/pull/131))
+  - Prevents `#save!` and `#update!` from silently returning `false` on rollback and ensures enclosing outer transactions are rolled back.
 * Improve transaction callback (`before_commit` / `after_commit` / `after_rollback`) handling across multi-DB, savepoints, outer transactions, and re-entrant saves.
   ([#123](https://github.com/hamajyotan/active_record_compose/pull/123),
   [#113](https://github.com/hamajyotan/active_record_compose/pull/113),

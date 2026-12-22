@@ -121,11 +121,11 @@ module ActiveRecordCompose
 
     def save(**options) = with_transaction_returning_status { super }
 
-    def save!(**options) = with_transaction_returning_status { super }
+    def save!(**options) = with_transaction_returning_status { super } || raise_on_save_error
 
     def update(attributes) = with_transaction_returning_status(track_group: false) { super } # steep:ignore
 
-    def update!(attributes) = with_transaction_returning_status(track_group: false) { super } # steep:ignore
+    def update!(attributes) = with_transaction_returning_status(track_group: false) { super } || raise_on_save_error # steep:ignore
 
     # @private
     # Intentionally traverses all registered models without evaluating `:if` options.

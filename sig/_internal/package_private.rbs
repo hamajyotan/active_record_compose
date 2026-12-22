@@ -147,6 +147,7 @@ module ActiveRecordCompose
     private
     def models: -> ComposedCollection
     def save_models: (bang: bool, **untyped options) -> bool
+    def raise_on_save_error: -> bot
     def with_transaction_returning_status: (?track_group: bool) { () -> untyped } -> bool
     def default_ar_class: -> singleton(ActiveRecord::Base)
     def with_pool_transaction_isolation_level: [T] (ActiveRecord::ConnectionAdapters::AbstractAdapter) { () -> T } -> T
