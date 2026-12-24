@@ -30,6 +30,8 @@
   ([#130](https://github.com/hamajyotan/active_record_compose/pull/130))
 * Preserve delegated attribute inheritance when `define_attribute_methods` or `define_attribute_method` is called on a subclass.
   ([#114](https://github.com/hamajyotan/active_record_compose/pull/114))
+* Fix attribute predicate methods (`?`) raising `ArgumentError` when an attribute is named `:query`.
+  ([#134](https://github.com/hamajyotan/active_record_compose/pull/134))
 * Respect `prepend: true` and avoid mutating caller options hash in `TransactionSupport` callback registration.
   ([#103](https://github.com/hamajyotan/active_record_compose/pull/103),
   [#118](https://github.com/hamajyotan/active_record_compose/pull/118))

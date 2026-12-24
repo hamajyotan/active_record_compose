@@ -52,10 +52,8 @@ module ActiveRecordCompose
 
       private
 
-      def attribute?(attr_name) = query?(public_send(attr_name))
-
-      def query?(value)
-        ActiveRecordCompose::Attributes::AttributePredicate.new(value).call
+      def attribute?(attr_name)
+        ActiveRecordCompose::Attributes::AttributePredicate.new(public_send(attr_name)).call
       end
     end
   end
