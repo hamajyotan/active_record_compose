@@ -110,4 +110,47 @@ class ActiveRecordCompose::ModelAttributeQueryTest < ActiveSupport::TestCase
     assert { model.foo? }
     assert { model.name? }
   end
+
+  test "declaring an attribute named :query does not collide with attribute predicate evaluation" do
+    plain_class = Class.new(ActiveRecordCompose::Model) do
+      attribute :query, :string
+      attribute :name, :string
+    end
+
+    plain = plain_class.new(query: "search", name: "Alice")
+    assert { plain.query? }
+    assert { plain.name? }
+    plain.query = ""
+    refute { plain.query? }
+    assert { plain.name? }
+
+    target_class = Struct.new(:query, keyword_init: true)
+    delegated_class = Class.new(ActiveRecordCompose::Model) do
+      def initialize(target, attributes = {})
+        @target = target
+        super(attributes)
+      end
+
+      delegate_attribute :query, to: :target
+      attribute :name, :string
+
+      private
+
+      attr_reader :target
+    end
+
+    delegated = delegated_class.new(target_class.new(query: "keyword"), name: "Bob")
+    assert { delegated.query? }
+    assert { delegated.name? }
+
+    aliased_class = Class.new(ActiveRecordCompose::Model) do
+      attribute :keyword, :string
+      attribute :name, :string
+      alias_attribute :query, :keyword
+    end
+
+    aliased = aliased_class.new(keyword: "term", name: "Carol")
+    assert { aliased.query? }
+    assert { aliased.name? }
+  end
 end
