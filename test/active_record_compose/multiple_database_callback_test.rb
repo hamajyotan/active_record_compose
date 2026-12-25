@@ -594,4 +594,241 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
     assert { tracer.count(": after_commit") == 0 }
     assert { tracer.count(": after_rollback") == 1 }
   end
+
+  test "transaction callbacks keep firing on subsequent saves after an inner AR after_commit raises" do
+    failing_pri_class = Class.new(Pri) do
+      self.table_name = "accounts"
+      attr_accessor :should_fail
+
+      after_commit { raise "boom" if should_fail }
+    end
+
+    tracer = []
+    pri = failing_pri_class.new(tracer:, tag: "---- p")
+    pri.should_fail = true
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    error = assert_raises(RuntimeError) { model.save! }
+    assert { error.message == "boom" }
+
+    tracer.clear
+    pri.should_fail = false
+    pri.name = "updated"
+    model.save!
+
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.count(": after_rollback") == 0 }
+
+    tracer.clear
+    ApplicationRecord.transaction do
+      pri.name = "rolled back"
+      model.save!
+      raise ActiveRecord::Rollback
+    end
+
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+  end
+
+  test "transaction callbacks keep firing after an inner AR after_rollback raises" do
+    failing_pri_class = Class.new(Pri) do
+      self.table_name = "accounts"
+      attr_accessor :should_fail
+
+      after_rollback { raise "rollback boom" if should_fail }
+    end
+
+    tracer = []
+    pri = failing_pri_class.new(tracer:, tag: "---- p")
+    pri.should_fail = true
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    error = assert_raises(RuntimeError) do
+      ApplicationRecord.transaction do
+        model.save!
+        raise ActiveRecord::Rollback
+      end
+    end
+    assert { error.message == "rollback boom" }
+
+    tracer.clear
+    pri.should_fail = false
+    model.save!
+
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
+
+  test "transaction callbacks keep firing on parent after a nested child compose after_commit raises" do
+    failing_child_class = Class.new(ComposeModel) do
+      attr_accessor :should_fail
+
+      after_commit { raise "child boom" if should_fail }
+    end
+
+    tracer = []
+    pri = Pri.new(tracer:, tag: "-------- p")
+    child = failing_child_class.new(pri, tracer:, tag: "---- c")
+    child.should_fail = true
+    parent = ComposeModel.new(child, tracer:, tag: "")
+
+    error = assert_raises(RuntimeError) { parent.save! }
+    assert { error.message == "child boom" }
+
+    tracer.clear
+    child.should_fail = false
+    pri.name = "updated"
+    parent.save!
+
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+  end
+
+  test "transaction callbacks keep firing after a committed savepoint whose outer transaction fails in after_commit" do
+    failing_pri_class = Class.new(Pri) do
+      self.table_name = "accounts"
+      attr_accessor :should_fail
+
+      after_commit { raise "outer boom" if should_fail }
+    end
+
+    tracer = []
+    pri = failing_pri_class.new(tracer:, tag: "---- p")
+    pri.should_fail = true
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    assert_raises(RuntimeError) do
+      ApplicationRecord.transaction do
+        ApplicationRecord.transaction(requires_new: true) do
+          model.save!
+        end
+      end
+    end
+
+    tracer.clear
+    pri.should_fail = false
+    pri.name = "next"
+    ApplicationRecord.transaction do
+      model.save!
+    end
+
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+  end
+
+  test "after_rollback fires in multi-DB save when an inner DB after_commit raises and the outer DB rolls back" do
+    failing_pri_class = Class.new(Pri) do
+      self.table_name = "accounts"
+      attr_accessor :should_fail
+
+      after_commit { raise "pri boom" if should_fail }
+    end
+
+    tracer = []
+    pri = failing_pri_class.new(tracer:, tag: "---- p")
+    pri.should_fail = true
+    sec = Sec.new(tracer:, tag: "---- s")
+    model = ComposeModel.new(pri, sec, tracer:, tag: "")
+
+    error = assert_raises(RuntimeError) { model.save! }
+    assert { error.message == "pri boom" }
+
+    assert { Pri.exists?(pri.id) }
+    refute { Sec.exists?(sec.id) }
+    assert { tracer.count(": after_rollback") == 1 }
+    assert { model.send(:transaction_coordinator).send(:transactions).empty? }
+
+    tracer.clear
+    pri.should_fail = false
+    pri.name = "recovered"
+    model.save!
+
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+  end
+
+  test "transaction callbacks keep firing after a tracked transaction is invalidated" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    state = ActiveRecord::ConnectionAdapters::TransactionState.new
+    coordinator = model.send(:transaction_coordinator)
+    coordinator.add_transaction(Object.new, 1, state:, callback_owner_state: state)
+    coordinator.on_before_comitted { }
+    state.invalidate!
+
+    model.save!
+
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
+
+  test "nested requires_new joinable: false transaction inside joinable: true does not fire commit callbacks when outer rolls back" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      model.save!
+      ApplicationRecord.transaction(requires_new: true, joinable: false) do
+        pri.name = "updated"
+        model.save!
+      end
+      refute { tracer.include?(": before_commit") }
+      refute { tracer.include?(": after_commit") }
+      raise ActiveRecord::Rollback
+    end
+
+    refute { Pri.exists?(pri.id) }
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+  end
+
+  test "nested requires_new joinable: false transaction inside joinable: true fires commit callbacks once when outer commits" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      model.save!
+      ApplicationRecord.transaction(requires_new: true, joinable: false) do
+        pri.name = "updated"
+        model.save!
+      end
+      refute { tracer.include?(": before_commit") }
+      refute { tracer.include?(": after_commit") }
+    end
+
+    assert { Pri.exists?(pri.id) }
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
+
+  test "outer commit callbacks still fire when nested requires_new joinable: false transaction rolls back" do
+    tracer = []
+    pri = Pri.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      model.save!
+      ApplicationRecord.transaction(requires_new: true, joinable: false) do
+        pri.name = "rolled_back"
+        model.save!
+        raise ActiveRecord::Rollback
+      end
+    end
+
+    assert { Pri.exists?(pri.id) }
+    assert { pri.reload.name == "foo" }
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
 end

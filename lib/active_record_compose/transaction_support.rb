@@ -172,8 +172,15 @@ module ActiveRecordCompose
                 ensure_finalize = !connection.transaction_open?
 
                 connection.transaction do |tran|
-                  tran ||= ActiveTransaction.new(connection.current_transaction) # steep:ignore
-                  added = transaction_coordinator.add_transaction(tran, connection.object_id)
+                  internal_transaction = connection.current_transaction
+                  callback_owner = resolve_callback_owner(connection, internal_transaction)
+                  tran ||= ActiveTransaction.new(internal_transaction) # steep:ignore
+                  added = transaction_coordinator.add_transaction(
+                    tran,
+                    callback_owner.object_id,
+                    state: internal_transaction.state,
+                    callback_owner_state: callback_owner.state
+                  )
                   succeeded = false
 
                   begin
@@ -246,6 +253,19 @@ module ActiveRecordCompose
       )
     end
     # steep:ignore:end
+
+    # @private
+    def resolve_callback_owner(connection, internal_transaction)
+      manager = connection.transaction_manager if connection.respond_to?(:transaction_manager)
+      stack = manager.instance_variable_get(:@stack) if manager
+      return internal_transaction unless stack.is_a?(Array)
+
+      idx = stack.rindex(internal_transaction)
+      return internal_transaction unless idx
+
+      idx -= 1 while idx > 0 && stack[idx - 1].joinable?
+      stack[idx]
+    end
 
     # @private
     def transaction_coordinator = @transaction_coordinator ||= TransactionCoordinator.new

@@ -7,14 +7,38 @@ module ActiveRecordCompose
     # @private
     class TransactionCoordinator
       # @private
+      class TrackedTransaction
+        attr_reader :callback_owner_id, :state
+
+        def initialize(callback_owner_id:, state: nil, callback_owner_state: nil)
+          @callback_owner_id = callback_owner_id
+          @state = state
+          @callback_owner_state = callback_owner_state
+        end
+
+        def rolled_back_or_invalidated?
+          !!(@state&.rolledback? || @state&.invalidated?)
+        end
+
+        def dead?
+          return true if rolled_back_or_invalidated?
+          return !!@callback_owner_state.finalized? if @callback_owner_state
+
+          false
+        end
+      end
+
+      # @private
       class TransactionGroup
         def initialize
           @transactions = Set.new
+          @states = Set.new
           @rolled_back = false
         end
 
-        def add(active_transaction)
+        def add(active_transaction, state = nil)
           @transactions.add(active_transaction)
+          @states.add(state) if state
         end
 
         def include?(active_transaction)
@@ -25,7 +49,9 @@ module ActiveRecordCompose
           @rolled_back = true
         end
 
-        def rolled_back? = @rolled_back
+        def rolled_back?
+          @rolled_back || @states.any? { _1.rolledback? || _1.invalidated? }
+        end
       end
 
       def start_group = TransactionGroup.new
@@ -55,15 +81,20 @@ module ActiveRecordCompose
       end
 
       def record_group_transaction(group, active_transaction)
-        group.add(active_transaction)
-        enclosing_transactions.each { group.add(_1) }
+        group.add(active_transaction, transactions[active_transaction]&.state)
+        enclosing_transactions.each { group.add(_1, transactions[_1]&.state) }
         groups.add(group)
       end
 
-      def add_transaction(active_transaction, connection_id)
+      def add_transaction(active_transaction, callback_owner_id, state: nil, callback_owner_state: nil)
+        prune_dead_transactions(cleanup: true)
         return false if transactions.key?(active_transaction)
 
-        transactions[active_transaction] = connection_id
+        transactions[active_transaction] = TrackedTransaction.new(
+          callback_owner_id:,
+          state:,
+          callback_owner_state:
+        )
         true
       end
 
@@ -76,6 +107,7 @@ module ActiveRecordCompose
       # but not just before any inner transactions commit.
       #
       def on_before_comitted
+        prune_dead_transactions(cleanup: true)
         return if @before_commit_dispatched
         return unless final_transaction?
         return unless any_committable_group?
@@ -93,6 +125,7 @@ module ActiveRecordCompose
 
           mark_groups_rolled_back(active_transaction) if rolled_back
           transactions.delete(active_transaction)
+          prune_dead_transactions(cleanup: false)
           return unless transactions.empty?
         else
           return unless all_finished?
@@ -104,6 +137,18 @@ module ActiveRecordCompose
       end
 
       private
+
+      def prune_dead_transactions(cleanup:)
+        return if transactions.empty?
+
+        transactions.delete_if do |tran, entry|
+          next false unless entry.dead?
+
+          mark_groups_rolled_back(tran) if entry.rolled_back_or_invalidated?
+          true
+        end
+        cleanup_transactions if cleanup && transactions.empty?
+      end
 
       def mark_groups_rolled_back(active_transaction)
         groups.select { _1.include?(active_transaction) }.each { _1.mark_rolled_back }
@@ -131,7 +176,7 @@ module ActiveRecordCompose
         end
       end
 
-      def final_transaction? = transactions.any? && transactions.values.uniq.size <= 1
+      def final_transaction? = transactions.any? && transactions.values.map(&:callback_owner_id).uniq.size <= 1
 
       def all_finished? = transactions.any? && transactions.keys.all? { _1.closed? }
 
