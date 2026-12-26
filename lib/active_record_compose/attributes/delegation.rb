@@ -32,7 +32,9 @@ module ActiveRecordCompose
 
       def undefine_delegated_attribute(klass)
         [ reader, writer ].each do |method_name|
-          klass.remove_method(method_name) if klass.method_defined?(method_name, false)
+          if klass.method_defined?(method_name, false) || klass.private_method_defined?(method_name, false)
+            klass.remove_method(method_name)
+          end
         end
       end
 

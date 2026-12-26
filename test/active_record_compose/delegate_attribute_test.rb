@@ -450,4 +450,81 @@ class ActiveRecordCompose::DelegateAttributeTest < ActiveSupport::TestCase
     end
     assert { e.message == "Expected :to option to be a Symbol or String, got NilClass" }
   end
+
+  test "attribute overriding a private delegated attribute removes the private delegated methods" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data, attributes = {})
+        @data = data
+        super(attributes)
+      end
+
+      delegate_attribute :x, to: :data
+      private :x, :x=
+
+      attribute :x, :string, default: "plain_default"
+
+      private
+
+      attr_reader :data
+    end
+
+    data = Inner.new(x: "from_data")
+    model = klass.new(data)
+
+    assert { model.x == "plain_default" }
+    assert { model.attributes == { "x" => "plain_default" } }
+    model.x = "updated"
+    assert { model.x == "updated" }
+    assert { data.x == "from_data" }
+  end
+
+  test "attribute overriding a delegated attribute via alias_attribute name removes the conflicting delegation" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data, attributes = {})
+        @data = data
+        super(attributes)
+      end
+
+      delegate_attribute :x, to: :data
+      alias_attribute :aliased_x, :x
+      attribute :aliased_x, :string, default: "plain_default"
+
+      private
+
+      attr_reader :data
+    end
+
+    data = Inner.new(x: "from_data")
+    model = klass.new(data)
+
+    assert { klass.delegated_attributes.empty? }
+    assert { model.x == "plain_default" }
+    assert { model.aliased_x == "plain_default" }
+    assert { model.attributes == { "x" => "plain_default" } }
+  end
+
+  test "attribute preserves existing delegation when super raises an error" do
+    klass = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data, attributes = {})
+        @data = data
+        super(attributes)
+      end
+
+      delegate_attribute :x, to: :data
+
+      private
+
+      attr_reader :data
+    end
+
+    assert_raises(ArgumentError) do
+      klass.attribute(:x, :nonexistent_type)
+    end
+
+    assert { klass.delegated_attributes.map { _1.attribute } == [ :x ] }
+    assert { klass.method_defined?(:x) }
+    model = klass.new(Inner.new(x: "from_data"))
+    assert { model.x == "from_data" }
+    assert { model.x? }
+  end
 end
