@@ -15,8 +15,9 @@
   [#116](https://github.com/hamajyotan/active_record_compose/pull/116),
   [#132](https://github.com/hamajyotan/active_record_compose/pull/132),
   [#133](https://github.com/hamajyotan/active_record_compose/pull/133),
-  [#137](https://github.com/hamajyotan/active_record_compose/pull/137))
-  - Fixes partial multi-DB rollbacks, outer/savepoint rollbacks, aborted saves before persistence, sibling savepoint rollbacks, premature `before_commit`, re-entrant `#save` calls, callback error recovery, nested `joinable: false` transactions, and failed saves inside committed outer transactions.
+  [#137](https://github.com/hamajyotan/active_record_compose/pull/137),
+  [#139](https://github.com/hamajyotan/active_record_compose/pull/139))
+  - Fixes partial multi-DB rollbacks, outer/savepoint rollbacks, aborted saves before persistence, sibling savepoint rollbacks, premature `before_commit`, re-entrant `#save` calls, callback error recovery, nested `joinable: false` transactions, failed saves inside committed outer transactions, and invalidated transaction state detection on Rails 7.1.
 * Fix connection pool resolution in `TransactionSupport#connection_pools`.
   ([#124](https://github.com/hamajyotan/active_record_compose/pull/124),
   [#117](https://github.com/hamajyotan/active_record_compose/pull/117))

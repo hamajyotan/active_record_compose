@@ -44,7 +44,7 @@ module ActiveRecordCompose
 
       def open? = !closed?
 
-      def closed? = real_transaction&.state&.completed?
+      def closed? = !!real_transaction&.state&.finalized?
 
       def build_callback_record(before_commit:, after_commit:, after_rollback:)
         @callback_record = CallbackRecord.new(
