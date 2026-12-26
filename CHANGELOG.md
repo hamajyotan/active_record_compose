@@ -40,6 +40,8 @@
   [#125](https://github.com/hamajyotan/active_record_compose/pull/125),
   [#105](https://github.com/hamajyotan/active_record_compose/pull/105),
   [#108](https://github.com/hamajyotan/active_record_compose/pull/108))
+* Sync `Rails.application.config.filter_parameters` into `ActiveRecordCompose::Model.filter_attributes` during Rails initialization even before `ActiveRecord::Base` is loaded.
+  ([#135](https://github.com/hamajyotan/active_record_compose/pull/135))
 * Improve `#inspect` and `#pretty_print` safety against circular references, nested `Module::DelegationError`, and `ActiveModel::MissingAttributeError`.
   ([#110](https://github.com/hamajyotan/active_record_compose/pull/110),
   [#122](https://github.com/hamajyotan/active_record_compose/pull/122),
