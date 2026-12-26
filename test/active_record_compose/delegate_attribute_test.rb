@@ -498,9 +498,72 @@ class ActiveRecordCompose::DelegateAttributeTest < ActiveSupport::TestCase
     model = klass.new(data)
 
     assert { klass.delegated_attributes.empty? }
+    assert { klass.method_defined?(:x) }
+    assert { klass.method_defined?(:x=) }
     assert { model.x == "plain_default" }
     assert { model.aliased_x == "plain_default" }
     assert { model.attributes == { "x" => "plain_default" } }
+  end
+
+  test "subclass attribute overriding parent delegated attribute via alias_attribute defines target accessors" do
+    parent_class = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data, attributes = {})
+        @data = data
+        super(attributes)
+      end
+
+      delegate_attribute :x, to: :data
+      alias_attribute :aliased_x, :x
+
+      private
+
+      attr_reader :data
+    end
+
+    child_class = Class.new(parent_class) do
+      attribute :aliased_x, :string, default: "child_plain"
+    end
+
+    data = Inner.new(x: "from_data")
+    model = child_class.new(data)
+
+    assert { child_class.delegated_attributes.empty? }
+    assert { model.x == "child_plain" }
+    assert { model.aliased_x == "child_plain" }
+    assert { model.attributes == { "x" => "child_plain" } }
+
+    model.x = "updated"
+    assert { model.x == "updated" }
+    assert { model.attributes == { "x" => "updated" } }
+    assert { data.x == "from_data" }
+  end
+
+  test "subclass attribute overriding parent delegated attribute preserves user-defined methods on the subclass" do
+    parent_class = Class.new(ActiveRecordCompose::Model) do
+      def initialize(data, attributes = {})
+        @data = data
+        super(attributes)
+      end
+
+      delegate_attribute :x, to: :data
+
+      private
+
+      attr_reader :data
+    end
+
+    child_class = Class.new(parent_class) do
+      def x = "custom_from_child"
+
+      attribute :x, :string, default: "child_plain"
+    end
+
+    data = Inner.new(x: "from_data")
+    model = child_class.new(data)
+
+    assert { child_class.delegated_attributes.empty? }
+    assert { model.x == "custom_from_child" }
+    assert { model.attributes == { "x" => "child_plain" } }
   end
 
   test "attribute preserves existing delegation when super raises an error" do

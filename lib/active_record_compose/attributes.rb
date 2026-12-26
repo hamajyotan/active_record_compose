@@ -69,7 +69,7 @@ module ActiveRecordCompose
       # with the same name so that the later declaration takes precedence.
       #
       # @see ActiveModel::Attributes::ClassMethods#attribute
-      def attribute(name, ...)
+      def attribute(name, *args, **kwargs, &block)
         target = resolve_attribute_name(name).to_sym
         delegations, remaining = delegated_attributes.to_a.partition { _1.attribute == target }
         return super if delegations.empty?
@@ -77,12 +77,13 @@ module ActiveRecordCompose
         previous_delegated_attributes = delegated_attributes
         self.delegated_attributes = remaining
         begin
-          result = super
+          result = super(target, *args, **kwargs, &block)
         rescue
           self.delegated_attributes = previous_delegated_attributes
           raise
         end
-        delegations.each { _1.undefine_delegated_attribute(self) }
+        inherited = superclass.respond_to?(:delegated_attributes) ? superclass.delegated_attributes.to_a : []
+        delegations.each { _1.undefine_delegated_attribute(self) unless inherited.include?(_1) }
         result
       end
 
