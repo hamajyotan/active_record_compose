@@ -174,12 +174,15 @@ module ActiveRecordCompose
         @transactions: Set[ActiveRecord::ConnectionAdapters::Transaction]
         @states: Set[untyped]
         @rolled_back: bool
+        @failed: bool
 
         def initialize: () -> void
         def add: (ActiveRecord::ConnectionAdapters::Transaction, ?untyped state) -> void
         def include?: (ActiveRecord::ConnectionAdapters::Transaction) -> bool
         def mark_rolled_back: () -> bool
+        def mark_failed: () -> bool
         def rolled_back?: () -> bool
+        def committable?: () -> bool
       end
 
       @transactions: Hash[ActiveRecord::ConnectionAdapters::Transaction, TrackedTransaction]
@@ -203,7 +206,7 @@ module ActiveRecordCompose
       def prune_dead_transactions: (cleanup: bool) -> void
       def mark_groups_rolled_back: (ActiveRecord::ConnectionAdapters::Transaction) -> void
       def any_committable_group?: () -> bool
-      def determine_outcome: (bool rolled_back) -> (:commit | :rollback)
+      def determine_outcome: (bool rolled_back) -> (:commit | :rollback | nil)
       def final_transaction?: -> bool
       def all_finished?: -> bool
       def transactions: () -> Hash[ActiveRecord::ConnectionAdapters::Transaction, TrackedTransaction]

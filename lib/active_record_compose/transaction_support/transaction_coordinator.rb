@@ -34,6 +34,7 @@ module ActiveRecordCompose
           @transactions = Set.new
           @states = Set.new
           @rolled_back = false
+          @failed = false
         end
 
         def add(active_transaction, state = nil)
@@ -49,8 +50,16 @@ module ActiveRecordCompose
           @rolled_back = true
         end
 
+        def mark_failed
+          @failed = true
+        end
+
         def rolled_back?
           @rolled_back || @states.any? { _1.rolledback? || _1.invalidated? }
+        end
+
+        def committable?
+          !@failed && !rolled_back?
         end
       end
 
@@ -133,7 +142,7 @@ module ActiveRecordCompose
 
         outcome = determine_outcome(rolled_back)
         cleanup_transactions
-        yield(outcome)
+        yield(outcome) if outcome
       end
 
       private
@@ -155,15 +164,15 @@ module ActiveRecordCompose
       end
 
       def any_committable_group?
-        groups.empty? || groups.any? { !_1.rolled_back? }
+        groups.empty? || groups.any? { _1.committable? }
       end
 
       def determine_outcome(rolled_back)
         if groups.empty?
           rolled_back ? :rollback : :commit
-        elsif groups.any? { !_1.rolled_back? }
+        elsif groups.any? { _1.committable? }
           :commit
-        else
+        elsif rolled_back || groups.any? { _1.rolled_back? }
           :rollback
         end
       end

@@ -831,4 +831,88 @@ class ActiveRecordCompose::MultipleDatabaseCallbackTest < ActiveSupport::TestCas
     assert { tracer.count(": after_commit") == 1 }
     assert { tracer.count(": after_rollback") == 0 }
   end
+
+  test "commit callbacks do not fire when save fails inside a committed outer transaction" do
+    aborting_pri_class = Class.new(Pri) do
+      self.table_name = "accounts"
+      before_save { throw :abort }
+    end
+
+    tracer = []
+    pri = aborting_pri_class.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    result = nil
+    ApplicationRecord.transaction do
+      result = model.save
+    end
+
+    refute { result }
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
+
+  test "commit callbacks do not fire when save! raises and is rescued inside a committed outer transaction" do
+    aborting_pri_class = Class.new(Pri) do
+      self.table_name = "accounts"
+      before_save { throw :abort }
+    end
+
+    tracer = []
+    pri = aborting_pri_class.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      assert_raises(ActiveRecord::RecordNotSaved) { model.save! }
+    end
+
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
+
+  test "commit callbacks still fire when an earlier save succeeded and a later save fails inside a committed outer transaction" do
+    aborting_pri_class = Class.new(Pri) do
+      self.table_name = "accounts"
+      attr_accessor :should_abort
+
+      before_save { throw :abort if should_abort }
+    end
+
+    tracer = []
+    pri = aborting_pri_class.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      assert { model.save }
+      pri.should_abort = true
+      pri.name = "failed"
+      refute { model.save }
+    end
+
+    assert { tracer.count(": before_commit") == 1 }
+    assert { tracer.count(": after_commit") == 1 }
+    assert { tracer.count(": after_rollback") == 0 }
+  end
+
+  test "after_rollback fires when save fails inside a rolled-back outer transaction" do
+    aborting_pri_class = Class.new(Pri) do
+      self.table_name = "accounts"
+      before_save { throw :abort }
+    end
+
+    tracer = []
+    pri = aborting_pri_class.new(tracer:, tag: "---- p")
+    model = ComposeModel.new(pri, tracer:, tag: "")
+
+    ApplicationRecord.transaction do
+      refute { model.save }
+      raise ActiveRecord::Rollback
+    end
+
+    assert { tracer.count(": before_commit") == 0 }
+    assert { tracer.count(": after_commit") == 0 }
+    assert { tracer.count(": after_rollback") == 1 }
+  end
 end
