@@ -70,14 +70,20 @@ module ActiveRecordCompose
       #
       # @see ActiveModel::Attributes::ClassMethods#attribute
       def attribute(name, ...)
-        target = name.to_sym
+        target = resolve_attribute_name(name).to_sym
         delegations, remaining = delegated_attributes.to_a.partition { _1.attribute == target }
-        if delegations.any?
-          self.delegated_attributes = remaining
-          delegations.each { _1.undefine_delegated_attribute(self) }
-        end
+        return super if delegations.empty?
 
-        super
+        previous_delegated_attributes = delegated_attributes
+        self.delegated_attributes = remaining
+        begin
+          result = super
+        rescue
+          self.delegated_attributes = previous_delegated_attributes
+          raise
+        end
+        delegations.each { _1.undefine_delegated_attribute(self) }
+        result
       end
 
       # Provides a method of attribute access to the encapsulated model.
