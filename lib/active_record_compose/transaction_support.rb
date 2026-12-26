@@ -196,7 +196,10 @@ module ActiveRecordCompose
                     result
                   ensure
                     if succeeded || transaction_coordinator.persistence_attempted?
-                      transaction_coordinator.record_group_transaction(save_group, tran) if save_group
+                      if save_group
+                        save_group.mark_failed unless succeeded
+                        transaction_coordinator.record_group_transaction(save_group, tran)
+                      end
                       register_transaction_callbacks(connection, tran, ensure_finalize, added:)
                     elsif added
                       transaction_coordinator.delete_transaction(tran)
